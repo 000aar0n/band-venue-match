@@ -55,8 +55,8 @@ export function compareView(me, rows) {
   const stats = Object.keys(people[0].data)
   return `<section class="wrap content saved-view">
  <div class="split-heading">${title('Compare ' + (venues ? 'venues' : 'bands'))}${link('saved', 'Back to saved', 'secondary', 'Heart')}</div>
- <p>${rows.length === 1 ? 'Save another profile to compare it with this one.' : 'Open a name to see the full profile and get in touch.'}</p>
- <div class="comparison" tabindex="0" role="region" aria-label="Saved profiles">
+ <p>${rows.length === 1 ? 'Save another profile to compare it with this one.' : rows.length > 2 ? 'Scroll across to compare more. Select a name to see their profile.' : 'Select a name to see the full profile.'}</p>
+ <div class="comparison ${people.length === 2 ? 'pair' : ''}" tabindex="0" role="region" aria-label="Saved profiles">
  <table><thead><tr><th scope="col">${venues ? 'Venue' : 'Band'}</th>${people.map(({ p }) => `<th scope="col">${link('profile/' + p.id + '/saved', p.name)}</th>`).join('')}</tr></thead>
  <tbody>${stats.map((key) => `<tr><th scope="row">${key}</th>${people.map(({ data }) => `<td>${e(data[key])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
  <div class="row">${link(venues ? 'venues' : 'bands', venues ? 'Find venues' : 'Find bands', 'primary', 'Search')}</div></section>`

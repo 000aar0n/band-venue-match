@@ -196,12 +196,14 @@ function showResults() {
     : link('signup/' + kind, kind === 'venue' ? 'List your venue' : 'Add your band', 'listing-link')
   const scroll = $('.date-index > div')?.scrollLeft || 0
   $('#results').innerHTML =
+    '<div class="result-bar">' +
     buttons +
     (active || list.length > 1
       ? `<div class="result-tools">
       ${active ? btn('clear', 'Clear filters', 'quiet', 'X') : ''}
       ${list.length > 1 ? `<label>Sort by<select name="order" aria-label="Sort results">${options.map(([value, label]) => `<option value="${value}" ${value === order ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : ''}</div>`
       : '') +
+    '</div>' +
     (list.length
       ? `<div class="grid">${list.map(({ p }) => card(p, me, filters.date, isSaved(p.id))).join('')}</div>`
       : active
@@ -345,6 +347,7 @@ async function render(quiet = false) {
   if (user && ['login', 'signup', 'recover'].includes(page)) return go(me.published ? 'home' : 'edit')
   ++inboxUpdate
   const token = ++seq
+  if (currentPage !== page && ['compare', 'saved'].includes(page)) $('#notice').hidden = true
   currentPage = page
   chatID = null
   if (!quiet) {
