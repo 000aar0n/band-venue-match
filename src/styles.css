@@ -2148,14 +2148,20 @@ time {
   gap: 8px;
 }
 #google-entry button {
+  display: flex;
   width: 100%;
-  color: var(--ink);
-  background: var(--white);
-  border: 1px solid var(--muted);
   min-height: 48px;
+  padding: 0;
+  justify-content: center;
 }
-#google-entry button:hover {
-  background: var(--soft);
+#google-entry button:hover img {
+  box-shadow: 0 0 0 3px var(--line);
+  border-radius: 4px;
+}
+.policy-date time {
+  display: inline;
+  font-size: inherit;
+  color: inherit;
 }
 #google-entry p {
   font-size: 0.875rem;

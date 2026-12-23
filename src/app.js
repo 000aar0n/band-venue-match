@@ -98,8 +98,8 @@ function auth(signup, role) {
  <form class="panel" id="auth">
  ${signup ? roles(role) : ''}
  <div id="google-entry" hidden>
- ${btn('google', 'Continue with Google', 'secondary')}
- <p>${signup ? 'New Google accounts review the Terms after sign-in.' : 'If you joined with a password, use it below.'}</p>
+ <button type="button" data-do="google"><img src="google-signin.png" alt="Sign in with Google" width="180" height="40"></button>
+ <p>${signup ? 'Review the Terms after Google sign-in.' : 'If you joined with a password, use it below.'}</p>
  <div class="or">or use email</div></div>
  ${input('email', 'Email', 'email', '', 'required autocomplete="email" maxlength="254"')}
  ${passwordControl(signup ? 'Choose a password' : 'Password', signup)}

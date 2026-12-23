@@ -185,8 +185,8 @@ ${w}`}var q=class extends Error{constructor({message:e,code:r,cause:a,name:o}){v
  <form class="panel" id="auth">
  ${t?Qi(e):""}
  <div id="google-entry" hidden>
- ${D("google","Continue with Google","secondary")}
- <p>${t?"New Google accounts review the Terms after sign-in.":"If you joined with a password, use it below."}</p>
+ <button type="button" data-do="google"><img src="google-signin.png" alt="Sign in with Google" width="180" height="40"></button>
+ <p>${t?"Review the Terms after Google sign-in.":"If you joined with a password, use it below."}</p>
  <div class="or">or use email</div></div>
  ${j("email","Email","email","",'required autocomplete="email" maxlength="254"')}
  ${Zi(t?"Choose a password":"Password",t)}
