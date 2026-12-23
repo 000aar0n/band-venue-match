@@ -1,0 +1,46 @@
+# Live gig marketplace
+
+A static single-page app with Supabase Auth, Postgres, Realtime, private Storage and signup and recovery Edge Functions. There is no payment processor. Agreements, offers, counteroffers and cancellations are recorded in Postgres.
+
+## Run and configure
+
+Use Node 22 or later. Run `npm ci`, `npm run build`, `npm test`, then `npm start`. Open http://localhost:3000. The server serves the prebuilt Pages files. Run the build after editing anything in the source.
+
+Edit `BUSINESS_NAME` and public Supabase settings in [config.js](config.js). The builder uses that one value in navigation, static HTML, the PWA manifest, and copy. It generates both `docs/` for GitHub Pages and `dist/` for static hosts. Never add a Supabase service role or secret key. The Edge Function reads its server credentials from Supabase at runtime.
+
+## Deploy to GitHub Pages
+
+The included [publisher](publish-pages.sh) uses the current authenticated GitHub CLI account. It creates a new public repository named `band-venue-match`, pushes main and enables Pages from main, folder `/docs`. It exits if the repository already exists. Use a GitHub login with repository creation, contents and Pages administration rights. After extracting the source archive, run `bash publish-pages.sh`. No Node installation is needed for this first push. After that, commit and push rebuilt docs along with source changes.
+
+For an existing empty repository, push main and set Settings > Pages > Deploy from a branch > main > /docs. Routing uses hash fragments and relative URLs so subpaths work. The separate Sites deployment uses the same static output.
+
+## Supabase
+
+The current instance is provisioned. To reproduce it on a new blank project, apply the SQL files once in this order.
+
+1. [Core tables, grants, RLS, storage and Realtime](supabase/schema.sql)
+2. [Signup rate limit](supabase/registration.sql)
+3. [Test isolation](supabase/isolation.sql)
+4. [Block labels and profile bounds](supabase/block_labels.sql)
+5. [Single-use recovery codes](supabase/recovery.sql)
+6. [Set times in the venue’s time zone](supabase/venue_times.sql)
+7. [Individual venue dates, optional weekday preferences and profile updates](supabase/venue_dates.sql)
+
+Deploy [register](supabase/functions/register/index.ts) and [recover](supabase/functions/recover/index.ts) as `register` and `recover` with JWT verification enabled for both. Set the new URL, publishable key and legacy public anon JWT in config.js. Rebuild the static output. The anonymous JWT authenticates the public gateway call. It does not grant admin rights.
+
+[Data access](src/data.js) contains Supabase calls. [Domain logic](src/domain.js) contains scoring, date and fee rules. Neither module depends on browser rendering. The UI lives in the other src modules.
+
+A profile's role is fixed when the Auth account is created. An owner can edit listing fields only. Guests can see published summaries. Logged-in members can see published profiles subject to blocks. Test accounts are isolated. Only participants can read booking records. Private transaction functions check the signed-in account, both parties, the current state and who proposed a request. Direct writes to matches and booking records are denied to clients. Only active matches can read or insert chat messages. Declining a new request does not dissolve a previous match. Blocking stops chat and withdraws open offers, while existing gigs can still be cancelled.
+
+## Operating notes
+
+- Signups use instant password access. A Supabase Edge Function rate limits attempts and creates the account in auto-confirm mode. Email is an unverified login identifier. Do not use the Auth confirmation timestamp as proof of ownership. Password resets require the login email and a matching one-time recovery code. The database stores only a hash. A user can generate a replacement from Account while signed in. A reset consumes the existing code. No email resets are offered. Before relying on verified identity, configure production SMTP, switch registration to ordinary verified Supabase signup, set redirect URLs, add password recovery and reverify existing accounts. Leaked-password protection is off.
+- Review `reports` and `contact` in the Supabase Table Editor. There is no automatic email forwarding, moderation or resolution. Restrict admin access and publish a support and retention policy suitable for your jurisdiction before a wider launch.
+- Matching awards 30 points for shared genres, 20 for travel distance, 15 for a draw from 25% to 100% of capacity, 20 for overlapping price ranges and 15 for a common date. Scores are for opposite-role profile pairs. A travel estimate uses GeoNames city centers rounded to two decimals. Both profiles choose calendar dates. A venue’s preferred weekdays are informational. A date filter only returns profiles listing that date. Amounts are USD. Set times use the venue’s IANA time zone from GeoNames. Each request stores the zone and the corresponding instant so conflicts can be checked across zones. A counter keeps the original zone.
+- The app never requests a street address. Avoid private information in all free text and photos. Images are resized and re-encoded in the browser. Storage URLs expire after ten minutes. The installed app caches the static shell only. Account actions require internet.
+- The directory loads published profiles in batches for client-side ranking. For a large directory move filtering and ranking into a paginated query. The active chat uses Supabase Postgres Changes and periodically refreshes for missed events.
+- GeoNames attribution and third-party licenses are included in the published output. The cover image is generated artwork. Directory data comes only from real submissions.
+
+## Automated checks
+
+`npm test` runs unit and static build checks. [Live browser tests](tests/live.mjs) use two independent Chromium contexts and real Supabase accounts. They write to the target database. Run only with a dedicated QA directory outside the repository. Set `TEST_URL` to your site URL ending in /, `QA_DIR` to the private directory and `CHROMIUM_PATH` if needed. Use `node tests/live.mjs layout` for public discovery and the PWA and `node tests/live.mjs create` for two temporary accounts. Before completing profiles, mark only those two new IDs as test_only using the dashboard. Run stages `profiles`, `dates`, `booking`, `extras`, `direct`, `recovery`, `shortcuts`, then `cleanup` in order. Remove the temporary test Auth users through the dashboard after cleanup. Do not commit the QA directory.

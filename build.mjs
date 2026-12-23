@@ -1,0 +1,86 @@
+import { copyFile, mkdir, readFile, writeFile, cp, readdir } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { build } from 'esbuild'
+import sharp from 'sharp'
+import { BUSINESS_NAME, SUPABASE_URL } from './config.js'
+const root = 'dist/'
+await mkdir(root, { recursive: true })
+await cp('assets', root, { recursive: true })
+for (const [file, out] of Object.entries({
+  'node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2': 'body.woff2',
+  'node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2': 'display.woff2',
+  'node_modules/@fontsource-variable/dm-sans/LICENSE': 'dm-sans-license.txt',
+  'node_modules/@fontsource-variable/newsreader/LICENSE': 'newsreader-license.txt',
+  'node_modules/lucide/LICENSE': 'lucide-license.txt',
+  'node_modules/@supabase/supabase-js/LICENSE': 'supabase-license.txt',
+}))
+  await copyFile(file, root + out)
+await build({
+  entryPoints: ['src/app.js'],
+  bundle: true,
+  outfile: root + 'app.js',
+  format: 'esm',
+  minify: true,
+  target: 'es2022',
+})
+// Keep the page, scripts, stylesheet and font requests consistent across releases.
+const paths = new Map()
+async function versioned(file) {
+  const id = createHash('sha256').update(await readFile(root + file)).digest('hex').slice(0, 12)
+  paths.set(file, file + '?v=' + id)
+  return paths.get(file)
+}
+const css = (await readFile('src/styles.css', 'utf8'))
+  .replace('url(display.woff2)', 'url(' + (await versioned('display.woff2')) + ')')
+  .replace('url(body.woff2)', 'url(' + (await versioned('body.woff2')) + ')')
+await writeFile(root + 'styles.css', css)
+await versioned('app.js')
+await versioned('styles.css')
+const html = (await readFile('index.html', 'utf8'))
+  .replace(/(src|href)="([^"]+)"/g, (attr, key, file) => paths.has(file) ? key + '="' + paths.get(file) + '"' : attr)
+  .replace('__NAME__', BUSINESS_NAME.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
+  .replace('__DB__', SUPABASE_URL)
+  .replace('__DB__', SUPABASE_URL)
+  .replace('__WS__', SUPABASE_URL.replace('https:', 'wss:'))
+await writeFile(root + 'index.html', html)
+await writeFile(root + '.nojekyll', '')
+const icons = []
+for (const n of [192, 512]) {
+  const mark = await sharp('assets/mark.svg')
+    .resize(Math.round(n * 0.66))
+    .png()
+    .toBuffer()
+  const src = 'icon-' + n + '.png'
+  await sharp({ create: { width: n, height: n, channels: 3, background: '#f8f6ef' } })
+    .composite([{ input: mark }])
+    .png()
+    .toFile(root + src)
+  icons.push({ src, type: 'image/png', sizes: n + 'x' + n, purpose: 'any maskable' })
+}
+await writeFile(
+  root + 'app.webmanifest',
+  JSON.stringify(
+    {
+      name: BUSINESS_NAME,
+      short_name: BUSINESS_NAME,
+      start_url: './',
+      scope: './',
+      display: 'standalone',
+      background_color: '#f8f6ef',
+      theme_color: '#f8f6ef',
+      icons,
+    },
+    null,
+    2,
+  ),
+)
+const files = (await readdir(root)).filter(
+  (f) => !['sw.js', 'cities.json', '.nojekyll'].includes(f) && !f.endsWith('.txt'),
+)
+const hash = createHash('sha256')
+for (const f of files) hash.update(await readFile(root + f))
+const sw = (await readFile('src/sw.js', 'utf8'))
+  .replace('ASSETS', JSON.stringify(['./', ...files.map((f) => './' + (paths.get(f) || f))]))
+  .replace('VERSION', hash.digest('hex').slice(0, 14))
+await writeFile(root + 'sw.js', sw)
+await cp(root, 'docs', { recursive: true })
