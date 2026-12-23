@@ -166,7 +166,7 @@ function discovery(home) {
  ${directoryStatus()}<div id="results" aria-live="polite"><p class="loading">Loading directory…</p></div></section>`
 }
 function showResults() {
-  if (!$('#results')) return
+  if (!$('#results') || $('#results').dataset.unavailable) return
   const active = Object.values(filters).some(Boolean)
   const rankable = me?.published && me.kind !== kind
   const order = sortBy || (rankable ? 'fit' : 'soonest')
@@ -239,8 +239,27 @@ async function refreshDirectory(force = false) {
   const result = $('#results')
   if (!result) return
   const run = ++refreshing
-  const [list, stars] = await Promise.all([api.directory(kind, me), me ? api.savedProfiles() : []])
+  let list, stars
+  try {
+    if (!navigator.onLine) throw Error('Connect to the internet to load current listings.')
+    ;[list, stars] = await Promise.all([api.directory(kind, me), me ? api.savedProfiles() : []])
+  } catch (error) {
+    if (seq !== token || run !== refreshing || !result.isConnected) return
+    result.dataset.unavailable = 'true'
+    result.innerHTML = empty(
+      'CircleAlert',
+      navigator.onLine ? 'Couldn’t load the directory' : 'You’re offline',
+      friendlyError(error),
+      btn('reload', 'Try again', 'secondary'),
+    )
+    lastCheck = 0
+    return
+  }
   if (seq !== token || run !== refreshing || !result.isConnected) return
+  if (result.dataset.unavailable) {
+    delete result.dataset.unavailable
+    force = true
+  }
   lastCheck = Date.now()
   if (
     force ||
@@ -258,7 +277,12 @@ function checkDirectory() {
     checkReplies()
   }
 }
-window.addEventListener('online', checkDirectory)
+window.addEventListener('online', () => {
+  if ($('#results')) {
+    refreshDirectory(true)
+    checkReplies()
+  }
+})
 document.addEventListener('visibilitychange', checkDirectory)
 setInterval(checkDirectory, 30000)
 async function browse(home) {
@@ -591,7 +615,10 @@ async function doAction(a, value) {
       close()
       break
     case 'reload':
+      if ($('#results')) return refreshDirectory(true)
       return render()
+    case 'reconnect':
+      return location.reload()
     case 'filters':
       return filtersDialog()
     case 'clear':
@@ -614,6 +641,7 @@ async function doAction(a, value) {
       break
     case 'logout':
       await api.logout()
+      if (!me) return location.reload()
       stop?.()
       user = me = null
       items = []
@@ -801,7 +829,6 @@ document.addEventListener('submit', async (ev) => {
 })
 async function start() {
   $('footer').innerHTML = footer()
-  window.addEventListener('hashchange', () => render())
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
   try {
     user = await api.session()
@@ -818,17 +845,22 @@ async function start() {
         toast('Please log in again or create a new account.')
       } else subscribe()
     }
+    window.addEventListener('hashchange', () => render())
     api.watchSession((account) => {
       if (!signingIn && account?.id !== user?.id) location.reload()
     })
     await render()
   } catch (err) {
-    main.innerHTML = empty(
-      'CircleAlert',
-      'Connection problem',
-      friendlyError(err),
-      btn('logout', 'Log out', 'secondary'),
-    )
+    window.addEventListener('online', () => location.reload(), { once: true })
+    main.innerHTML =
+      '<section class="narrow">' +
+      empty(
+        'CircleAlert',
+        'Connection problem',
+        friendlyError(err),
+        btn('reconnect', 'Try again', 'primary') + btn('logout', 'Log out', 'secondary'),
+      ) +
+      '</section>'
   }
 }
 start()
