@@ -1,0 +1,4 @@
+Location data from GeoNames (https://www.geonames.org/) under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Adapted from cities5000 and admin1CodesASCII. Coordinates rounded to two decimal places.
+The cover image is an AI-generated editorial illustration. It is not a directory listing.
