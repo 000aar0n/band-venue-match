@@ -1,42 +1,59 @@
+import { TERMS_VERSION } from '../config.js'
 import { name, link, title, input, submit, choices, area, icon } from './ui.js'
 import { scoringRules } from './domain.js'
 const content = {
   terms: [
-    'Terms of use',
+    'Terms of Service',
     [
-      'Using the service',
-      `${name} helps bands and venues find each other and record gig terms. By opening an account you agree to these terms and the Privacy page. Use the service only where lawful. You need permission to represent the band or venue and authority to agree to a gig. If you cannot contract on your own, have an authorized adult handle the booking.`,
+      'What we do',
+      `${name} helps bands and venues find each other, message after matching and record bookings. These Terms are between you and the operator of ${name}. Each show is arranged directly between the band and the venue. We do not organize the event, employ performers, represent either side, handle money or insure the gig.`,
     ],
     [
-      'Your account',
-      'Use your own email and keep your password private. One login represents one band or one venue. Keep your profile, availability, expected draw and budget accurate. Do not impersonate someone, inflate attendance or create misleading listings.',
+      'Who can agree',
+      'Only accept these Terms if you have authority to represent your band or venue and can legally make agreements where you live. If you need an adult to contract for you, have a parent or legal guardian manage the account and handle bookings. Observe local rules on age, work, supervision and access to venues. Never use the service to get around age restrictions.',
     ],
     [
-      'Your content',
-      'Keep ownership of your content. Give us permission to host and display it to operate this service until you remove it, subject to backup and dispute records. Only upload material you have rights to share. No home addresses, harassment, scams, scraping, spam or illegal material.',
+      'Your account and profile',
+      'Use your own login and protect your password and recovery code. Each account represents one band or one venue. Keep your dates, typical draw, capacity, pay and technical details accurate. Let us know through Contact if someone else may have accessed your account. Never share a home address.',
     ],
     [
-      'Agreements',
-      'A pitch or a match is an introduction. A gig is confirmed when the recipient accepts a booking request or counter. Read all terms first. The band and venue are responsible for their agreement, payment, permissions, insurance, safety, taxes and compliance with local law. We do not take payment, act as an agent or guarantee attendance.',
+      'Before agreeing to a show',
+      'A score estimates fit from user information. We do not check identity, authority, insurance, safety, financial standing, availability or the accuracy of a listing. Verify these directly. Check access, supervision, stage safety, sound, load-in, permits, music licenses and insurance. Each party must meet its own legal duties and take reasonable care at the event.',
     ],
     [
-      'Changes and cancellations',
-      'Use the gig page to cancel with a reason. Both sides can see the cancellation. It does not settle expenses or release you from other obligations. Agree on any additional terms in writing.',
+      'When a gig is confirmed',
+      'Saving a profile, sending a pitch or matching does not confirm a show. A request or counteroffer proposes terms. Accepting the latest offer confirms a gig in the app and may create a binding agreement between the parties. Check the date, venue time zone, set length, pay model, amount, equipment and age policy before accepting. Keep a copy of what you agree.',
     ],
     [
-      'Availability and disputes',
-      'Scores are estimates. Verify the other party yourself. We may restrict accounts for abuse, safety or legal reasons. The service is provided as available. To the extent allowed by law, we are not liable for lost bookings or disputes between users. This does not limit mandatory legal rights.',
+      'Money, changes and cancellations',
+      'Agree directly on when and how payment is due, expenses, door calculations, taxes, refunds and what happens if the show cannot go ahead. Put any extra conditions or changes in writing. To cancel, use Cancel gig and give a reason. Tell the other party promptly. Cancelling or blocking in the app does not erase your obligations, settle fees or decide a dispute. A calendar download does not update automatically.',
     ],
     [
-      'Updates and help',
-      'We will post changes here before they apply. Contact us to raise a concern, appeal a restriction or ask to close your account.',
+      'Photos, music and other content',
+      'Keep your rights to your content. Only upload or link to material you have permission to share, including permission from people shown where required. You give us a nonexclusive, royalty-free license to store, resize, transmit and display it as needed to operate the service. This ends when you remove it, except for limited backups, legal retention and records needed to resolve disputes. Use Contact to identify content you believe infringes your rights and explain your claim.',
+    ],
+    [
+      'Conduct and enforcement',
+      'No impersonation, deceptive listings, harassment, threats, exploitation, unlawful discrimination, spam, malicious links, scraping of personal data or attempts to bypass access controls. Use Report or Block for unsafe behavior. We may remove content or restrict access for misuse, safety, legal requirements or violations of these Terms. You can ask for a review through Contact.',
+    ],
+    [
+      'Availability and liability',
+      'We cannot promise that the service will always be available, that you will find a match or that anyone will perform or pay. To the extent the law allows, we exclude implied warranties and liability for indirect or consequential losses, such as lost profits from a missed show. Each party remains responsible for its own conduct. Nothing here excludes liability for fraud, gross negligence, intentional misconduct, death or injury caused by negligence, or any responsibility or consumer right the law does not let us limit.',
+    ],
+    [
+      'Disputes, updates and leaving',
+      'Try to resolve booking disagreements directly when it is safe. Use Contact to report a problem with the service or request account closure. These Terms do not prevent you from seeking legal help or using the courts or regulators available to you. We will post revised Terms here and ask for agreement to material changes. Changes do not rewrite past bookings. If you disagree, stop using the service and contact us about your account. If one provision cannot be enforced, the rest still apply where lawful.',
     ],
   ],
   privacy: [
     'Privacy',
     [
       'Data we collect',
-      'Supabase Auth stores your login email and handles password security. We store your profile, availability, photos, actions, chat, gig records, blocks, reports and contact submissions. Hosting and database providers process technical logs, including network addresses. We use a temporary address hash to limit signup and password reset attempts. We keep a hash of your current recovery code.',
+      'Supabase Auth stores your login email and handles password security. We record the Terms version you accepted and the time of acceptance for account administration and disputes. We store your profile, availability, photos, actions, chat, gig records, blocks, reports and contact submissions. Hosting and database providers process technical logs, including network addresses. We use a temporary address hash to limit signup and password reset attempts. We keep a hash of your current recovery code.',
+    ],
+    [
+      'Signing in with Google',
+      'When available, Google sign-in sends you to Google to authenticate. Google shares an account identifier, your email and basic profile information such as your name and picture with Supabase Auth. We use these to sign you in. We do not request access to your Gmail, contacts or calendar. Your Google profile is not published as a listing. You can revoke access in your Google account. Contact us separately to delete your account here.',
     ],
     [
       'What people can see',
@@ -48,11 +65,11 @@ const content = {
     ],
     [
       'Service providers',
-      'Our static host serves the site. Supabase processes accounts, records, uploads and live updates in the United States. Playing an embedded video connects you to YouTube. External links follow the destination’s privacy rules. We do not sell data or use ad trackers.',
+      'GitHub Pages serves the site. Supabase processes accounts, records, uploads and live updates in the United States. Playing an embedded video connects you to YouTube. External links follow the destination’s privacy rules. We do not sell data or use ad trackers.',
     ],
     [
       'Your device',
-      'We save your session in local storage so you stay signed in. The installed app caches static files only. Log out on shared devices.',
+      'We save your session in local storage so you stay signed in. We temporarily store your account type and sign-in details in your browser during a Google redirect. The installed app caches static files only. Log out on shared devices.',
     ],
     [
       'Retention and choices',
@@ -63,7 +80,7 @@ const content = {
     'Safety',
     [
       'Verify the booking',
-      'Compare a profile with the band’s or venue’s official pages. Check the room, organizer and public event listing independently. A match score measures fit only. Email ownership and identity are not verified.',
+      'Compare a profile with the band’s or venue’s official pages. Check the room, organizer and public event listing independently. A match score measures fit only. A login does not prove authority to represent a band or venue. Password signup does not verify email ownership.',
     ],
     [
       'Protect your details',
@@ -126,7 +143,7 @@ const content = {
     ],
     [
       'How do I manage my account?',
-      'Use Account to edit your profile, change your password or unblock someone. Save the one-time recovery code shown when you join. To reset your password, choose Forgot password on the login page and enter your email and code. You can replace the code in Account while logged in. We cannot email a reset or recover a lost code.',
+      'Use Account to edit your profile or unblock someone. If you joined with Google, use Google for sign-in and recovery. If you joined with a password, keep using it. We do not merge unverified email accounts with Google accounts. Save the one-time recovery code shown when you join. To reset your password, choose Forgot password on the login page and enter your email and code. You can replace the code in Account while logged in. We cannot email a reset or recover a lost code.',
     ],
   ],
 }
@@ -149,5 +166,5 @@ export function info(page, user) {
   <article><h2>What confirms a gig?</h2><p>Only the recipient of the latest offer can accept it. Both sides then see the same date, venue time, set length, pay and equipment under Gigs. Either side can cancel with a reason. Agree on payment directly.</p></article>
   <div class="row">${link(user ? 'home' : 'signup', user ? 'Open directory' : 'Get started', 'primary')}${link('faq', 'Read FAQ', 'secondary')}</div></section>`
   const [heading, ...entries] = content[page]
-  return `<section class="narrow prose">${title(heading)}${entries.map(([q, a]) => `<article><h2>${q}</h2><p>${a}</p></article>`).join('')}${link('contact', 'Contact us', 'secondary', 'Mail')}</section>`
+  return `<section class="narrow prose">${title(heading)}${page === 'terms' ? `<p class="policy-date">Effective <time datetime="${TERMS_VERSION}">${new Date(TERMS_VERSION + 'T12:00:00Z').toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</time> · ${link('privacy', 'Privacy Policy')}</p><p>Read these Terms before you agree. You can open this page again from the footer or your account.</p>` : ''}${entries.map(([q, a]) => `<article><h2>${q}</h2><p>${a}</p></article>`).join('')}${link('contact', 'Contact us', 'secondary', 'Mail')}</section>`
 }

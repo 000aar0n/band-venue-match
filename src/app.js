@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '../config.js'
 import { downloadCalendar } from './calendar.js'
 import * as api from './data.js'
 import { genres, filterProfiles, fit, today, dateLabel, upcoming, distance } from './domain.js'
@@ -32,6 +33,9 @@ let user,
   recoveryCode,
   refreshing = 0,
   lastCheck = 0,
+  agreementTime,
+  googleRole,
+  loginNotice = '',
   signingIn = false
 const route = () => location.hash.slice(1).split('/')
 const findMatch = (id) => items.find((m) => m.other === id)
@@ -72,17 +76,42 @@ function passwordControl(label, creating = false) {
   ${input('password', label, 'password', '', creating ? 'required minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"' : 'required autocomplete="current-password"')}
   <button type="button" class="quiet" data-do="reveal" aria-label="Show password">Show</button></div>`
 }
+function roles(role) {
+  return `<fieldset><legend>What would you like to do?</legend><div class="two roles">${['band', 'venue'].map((k) => `<label><input type="radio" name="kind" value="${k}" required ${role === k ? 'checked' : ''}><span>${icon(k === 'band' ? 'Guitar' : 'Building2', 26)}${k === 'band' ? 'Find venues' : 'Find bands'}<em>${k === 'band' ? 'I’m in a band' : 'I run a venue'}</em></span></label>`).join('')}</div></fieldset>`
+}
+function consent() {
+  return `<div class="consent"><input name="agree" id="agree" type="checkbox" required><label for="agree">I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Service</a> and have read the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>.</label></div>`
+}
+function reviewTerms() {
+  return `<section class="narrow auth">${title(me ? 'Review the Terms' : 'Finish signing up')}
+ <p>Signed in as ${e(user.email)}. ${me ? 'Review the updated Terms to continue.' : 'Choose one account type. Your profile stays private until you publish it.'}</p>
+ <form class="panel" id="agree-terms">
+ ${me ? '' : roles(googleRole)}
+ <p>Bookings are agreements between the band and the venue. Check the date, pay and safety arrangements before you agree to play.</p>
+ ${consent()}
+ ${submit('Agree and continue')}${btn('logout', 'Log out', 'quiet')}
+ </form></section>`
+}
 function auth(signup, role) {
   return `<section class="narrow auth">${title(signup ? 'Let’s get started' : 'Welcome back')}${signup ? '<p>Choose what you do. You can review your profile before anyone sees it.</p>' : ''}
+ ${loginNotice ? `<p class="error" role="alert">${e(loginNotice)}</p>` : ''}
  <form class="panel" id="auth">
- ${signup ? `<fieldset><legend>What would you like to do?</legend><div class="two roles">${['band', 'venue'].map((k) => `<label><input type="radio" name="kind" value="${k}" required ${role === k ? 'checked' : ''}><span>${icon(k === 'band' ? 'Guitar' : 'Building2', 26)}${k === 'band' ? 'Find venues' : 'Find bands'}<em>${k === 'band' ? 'I’m in a band' : 'I run a venue'}</em></span></label>`).join('')}</div></fieldset>` : ''}
+ ${signup ? roles(role) : ''}
+ <div id="google-entry" hidden>
+ ${btn('google', 'Continue with Google', 'secondary')}
+ <p>${signup ? 'New Google accounts review the Terms after sign-in.' : 'If you joined with a password, use it below.'}</p>
+ <div class="or">or use email</div></div>
  ${input('email', 'Email', 'email', '', 'required autocomplete="email" maxlength="254"')}
  ${passwordControl(signup ? 'Choose a password' : 'Password', signup)}
- ${signup ? `<p>Use your own email. We don’t verify it. Save your recovery code on the next screen for password resets. By joining you agree to the ${link('terms', 'Terms')} and ${link('privacy', 'Privacy Policy')}.</p>` : ''}
+ ${signup ? `<p>Use your own email. We don’t verify it. Save your recovery code on the next screen for password resets.</p>${consent()}` : ''}
  ${submit(signup ? 'Create account' : 'Log in')}
  ${signup ? '' : link('recover', 'Forgot password?')}
  <p>${signup ? 'Already have an account? ' + link('login', 'Log in') : 'New here? ' + link('signup', 'Create an account')}</p>
  </form></section>`
+}
+async function enableGoogle() {
+  const entry = $('#google-entry')
+  if (entry && (await api.googleEnabled()) && entry.isConnected) entry.hidden = false
 }
 function recoveryForm() {
   return `<section class="narrow auth">${title('Reset password')}
@@ -337,11 +366,18 @@ function filtersDialog() {
 }
 async function account() {
   const blocked = await api.blocked()
+  const google = user.app_metadata?.provider === 'google'
   return `<section class="narrow">${title(me.name || 'My account', me.kind)}<p>${e(user.email)}</p>
  <div class="row">${link('edit', me.published ? 'Edit profile' : 'Complete profile', 'primary', 'Pencil')}${me.published ? link('profile/' + me.id, 'View profile', 'secondary') : ''}
  ${btn('logout', 'Log out', 'secondary', 'LogOut')}</div>
+ <p class="agreement-receipt">${link('terms', 'Terms of Service')} · Version ${TERMS_VERSION}<br>Accepted on ${e(new Date(agreementTime).toLocaleString())}</p>
+ ${
+   google
+     ? '<p>You sign in with Google. Use your Google account to manage sign-in and recovery.</p>'
+     : `
  <details class="panel"><summary>Change password</summary><form id="password">${input('password', 'New password', 'password', '', 'required minlength="10" maxlength="72" autocomplete="new-password"')}${submit('Update password')}</form></details>
- <details class="panel"><summary>Recovery code</summary><p>Create a new code if you lost yours. This replaces your previous code immediately.</p>${btn('rotate', 'Generate new code', 'secondary')}</details>
+ <details class="panel"><summary>Recovery code</summary><p>Create a new code if you lost yours. This replaces your previous code immediately.</p>${btn('rotate', 'Generate new code', 'secondary')}</details>`
+ }
  ${blocked.length ? `<article class="panel"><h3>Blocked profiles</h3>${blocked.map((b, i) => btn('unblock', 'Unblock ' + (b.profile_name || 'profile ' + b.target_id.slice(0, 6)), 'secondary', 'Ban', b.target_id)).join('')}</article>` : ''}
  ${link('contact', 'Account help', 'quiet', 'Mail')}</section>`
 }
@@ -366,6 +402,13 @@ async function render(quiet = false) {
     ].includes(page)
   )
     return go('login')
+  if (
+    user &&
+    (!me || !agreementTime) &&
+    !['terms', 'privacy', 'contact', 'safety', 'faq', 'agreement'].includes(page)
+  )
+    return go('agreement')
+  if (user && agreementTime && me && page === 'agreement') return go(me.published ? 'home' : 'edit')
   if (page !== 'backup') recoveryCode = null
   if (page === 'backup' && user && !recoveryCode) return go('account')
   if (user && ['login', 'signup', 'recover'].includes(page)) return go(me.published ? 'home' : 'edit')
@@ -379,7 +422,7 @@ async function render(quiet = false) {
     scrollTo(0, 0)
   }
   if (!quiet) main.innerHTML = '<div class="narrow">Loading…</div>'
-  $('header').innerHTML = header(me, page)
+  $('header').innerHTML = header(agreementTime ? me : null, page)
   if (me) updateReplies(items)
   document.title =
     name.replaceAll('&amp;', '&') + (page === 'home' ? '' : ' | ' + page[0].toUpperCase() + page.slice(1))
@@ -397,8 +440,12 @@ async function render(quiet = false) {
     let view = '',
       ready = () => {}
     if (['how', 'terms', 'privacy', 'safety', 'contact', 'faq'].includes(page)) view = info(page, user)
-    else if (['signup', 'login'].includes(page)) view = auth(page === 'signup', id)
-    else if (page === 'recover') view = recoveryForm()
+    else if (page === 'agreement') view = reviewTerms()
+    else if (['signup', 'login'].includes(page)) {
+      view = auth(page === 'signup', id)
+      loginNotice = ''
+      ready = enableGoogle
+    } else if (page === 'recover') view = recoveryForm()
     else if (page === 'backup') view = backupPage()
     else if (page === 'edit') {
       view = editor(me)
@@ -554,6 +601,15 @@ setInterval(() => {
 }, 6000)
 async function doAction(a, value) {
   switch (a) {
+    case 'google': {
+      const form = $('#auth')
+      const role = form.elements.kind
+      if (role && !role.value) {
+        form.querySelector('input[name=kind]').reportValidity()
+        return
+      }
+      return api.googleLogin(role?.value)
+    }
     case 'reveal': {
       const field = document.querySelector('.password-field input')
       const show = field.type === 'password'
@@ -641,7 +697,12 @@ async function doAction(a, value) {
       break
     case 'logout':
       await api.logout()
-      if (!me) return location.reload()
+      if (!me) {
+        history.replaceState(null, '', location.pathname)
+        return location.reload()
+      }
+      agreementTime = null
+      googleRole = null
       stop?.()
       user = me = null
       items = []
@@ -729,17 +790,35 @@ document.addEventListener('submit', async (ev) => {
   error.textContent = ''
   try {
     switch (f.id) {
+      case 'agree-terms': {
+        if (!data.agree) throw Error('Read and accept the Terms to continue.')
+        agreementTime = await api.acceptTerms(me?.kind || data.kind)
+        me = await api.profile(user.id)
+        if (!me || !agreementTime) throw Error('Could not complete your account. Try again.')
+        googleRole = null
+        subscribe()
+        go(me.published ? 'home' : 'edit')
+        break
+      }
       case 'auth':
       case 'recover': {
         signingIn = true
         try {
           const resetting = f.id === 'recover'
           if (resetting) await api.recover(data.email.trim(), data.code, data.password)
-          const signed = await api.authenticate(data.email.trim(), data.password, data.kind)
-          const profile = await api.profile(signed.id)
-          if (!profile) throw Error('Could not load your profile. Try logging in again.')
+          const signed = await api.authenticate(
+            data.email.trim(),
+            data.password,
+            data.kind,
+            data.agree === 'on',
+          )
           user = signed
-          me = profile
+          ;[me, agreementTime] = await Promise.all([api.profile(signed.id), api.receipt()])
+          if (!me || !agreementTime) {
+            googleRole = data.kind
+            go('agreement')
+            break
+          }
           subscribe()
           filters = {}
           origin = null
@@ -831,19 +910,19 @@ async function start() {
   $('footer').innerHTML = footer()
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
   try {
+    const returned = await api.googleReturn()
     user = await api.session()
     if (user) {
-      try {
-        me = await api.profile(user.id)
-      } catch (error) {
-        if (!/jwt|session|permission denied/i.test(error.message)) throw error
+      ;[me, agreementTime] = await Promise.all([api.profile(user.id), api.receipt()])
+      if (me && agreementTime) subscribe()
+      if (returned) {
+        googleRole = returned.role
+        const dest = me && agreementTime ? (me.published ? 'home' : 'edit') : 'agreement'
+        history.replaceState(null, '', location.pathname + '#' + dest)
       }
-      if (!me) {
-        await api.logout().catch(() => {})
-        user = null
-        me = null
-        toast('Please log in again or create a new account.')
-      } else subscribe()
+    } else if (returned) {
+      loginNotice = returned.error || 'Please sign in again.'
+      history.replaceState(null, '', location.pathname + '#login')
     }
     window.addEventListener('hashchange', () => render())
     api.watchSession((account) => {

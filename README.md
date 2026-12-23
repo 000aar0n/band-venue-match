@@ -46,12 +46,28 @@ The current instance is provisioned. To reproduce it on a new blank project, app
 6. [Set times in the venue’s time zone](supabase/venue_times.sql)
 7. [Individual venue dates, optional weekday preferences and profile updates](supabase/venue_dates.sql)
 8. [Private saves, date selection and removal on block](supabase/saved_profiles.sql)
+9. [Terms receipts, acceptance checks and Google account onboarding](supabase/terms_and_google.sql)
+10. [Email signup receipt timing](supabase/email_receipt.sql)
 
 Deploy [register](supabase/functions/register/index.ts) and [recover](supabase/functions/recover/index.ts) as `register` and `recover` with JWT verification enabled for both. Set the new URL, publishable key and legacy public anon JWT in config.js. Rebuild the static output. The anonymous JWT authenticates the public gateway call. It does not grant admin rights.
 
 [Data access](src/data.js) contains Supabase calls. [Domain logic](src/domain.js) contains scoring, date and fee rules. Neither module depends on browser rendering. The UI lives in the other src modules.
 
 A profile's role is fixed when the Auth account is created. An owner can edit listing fields only. Guests can see published summaries. Logged-in members can see published profiles subject to blocks. Test accounts are isolated. Only participants can read booking records. Private transaction functions check the signed-in account, both parties, the current state and who proposed a request. Direct writes to matches and booking records are denied to clients. Only active matches can read or insert chat messages. Declining a new request does not dissolve a previous match. Blocking stops chat and withdraws open offers, while existing gigs can still be cancelled.
+
+## Google sign-in and Terms
+
+The app checks Supabase Auth settings at login and signup. It offers Google only when the provider is enabled. Password signup uses a separate login method. A database trigger prevents an unverified password account from being silently joined to Google by email.
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients/create) choose a **Web application** OAuth client. Use the origin `https://000aar0n.github.io` and authorized redirect URI `https://kzuqqnxzkpsesymhviig.supabase.co/auth/v1/callback`.
+2. Configure the audience and consent screen with real operator details and a monitored support address. Use only basic sign-in scopes (openid, email, profile). Link to [Terms](https://000aar0n.github.io/band-venue-match/#terms) and [Privacy](https://000aar0n.github.io/band-venue-match/#privacy). Follow Google's verification and domain requirements before opening sign-in to the public. In testing mode add the Google test accounts you control.
+3. In [Supabase URL Configuration](https://supabase.com/dashboard/project/kzuqqnxzkpsesymhviig/auth/url-configuration) allow the exact redirect URL `https://000aar0n.github.io/band-venue-match/` including its trailing slash. Use the same site URL for this deployment. Do not use broad wildcards. For another deployment replace the origin and URL accordingly.
+4. In [Supabase Auth Providers](https://supabase.com/dashboard/project/kzuqqnxzkpsesymhviig/auth/providers) enter the client ID and client secret for Google and enable it. Keep secrets out of the website, GitHub, chat and browser code. Leave nonce checks enabled. No rebuild is needed.
+5. Use a test Google account to verify consent, return to the correct site, selection of Band or Venue, terms review, logout, returning login and cancellation. Verify that the account retains one profile. Check that password registration and recovery still work.
+
+The OAuth client uses PKCE. After the first sign-in a new account must pick a role and agree before a profile is created. Password signup collects agreement in the registration form. The private acceptance table records one server time per account and version. A member can read their own current acceptance through Account. User metadata cannot write receipts. Email recovery does not replace a receipt. The server restricts profile changes, new messages, saves, uploads and gig actions without acceptance. Safety operations and gig cancellations are excluded from the booking restriction.
+
+Keep the published legal text in source history. Before changing terms, review the wording with a lawyer in the operator's jurisdiction, publish the required notice and coordinate updates to `TERMS_VERSION`, the register function and the database version function in a new migration. Use the actual operator's legal identity and contact information. The template cannot guarantee protection from claims.
 
 ## Operating notes
 
@@ -65,4 +81,4 @@ A profile's role is fixed when the Auth account is created. An owner can edit li
 
 ## Automated checks
 
-`npm test` runs unit and static build checks. [Live browser tests](tests/live.mjs) use two independent Chromium contexts and real Supabase accounts. They write to the target database. Run only with a dedicated QA directory outside the repository. Set `TEST_URL` to your site URL ending in /, `QA_DIR` to the private directory and `CHROMIUM_PATH` if needed. Use `node tests/live.mjs layout` for public discovery and the PWA and `node tests/live.mjs create` for two temporary accounts. Before completing profiles, mark only those two new IDs as test_only using the dashboard. Run stages `profiles`, `saved`, `dates`, `booking`, `extras`, `direct`, `recovery`, `shortcuts`, then `cleanup` in order. Remove the temporary test Auth users through the dashboard after cleanup. Do not commit the QA directory.
+`npm test` runs unit and static build checks. [Live browser tests](tests/live.mjs) use two independent Chromium contexts and real Supabase accounts. They write to the target database. Run only with a dedicated QA directory outside the repository. Set `TEST_URL` to your site URL ending in /, `QA_DIR` to the private directory and `CHROMIUM_PATH` if needed. Use `node tests/live.mjs layout` for public discovery and the PWA and `node tests/live.mjs create` for two temporary accounts. Before completing profiles, mark only those two new IDs as test_only using the dashboard. Run stages `consent`, `profiles`, `saved`, `dates`, `booking`, `extras`, `direct`, `recovery`, `shortcuts`, then `cleanup` in order. Remove the temporary test Auth users through the dashboard after cleanup. Do not commit the QA directory.

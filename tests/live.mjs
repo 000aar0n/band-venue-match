@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js'
+import { TERMS_VERSION, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js'
 import assert from 'node:assert/strict'
 const url = process.env.TEST_URL,
   dir = process.env.QA_DIR
@@ -76,6 +76,13 @@ async function auth(p, a, create = false) {
   } else await route(p, 'login')
   await fill(p, 'email', a.email)
   await fill(p, 'password', a.password)
+  if (create) {
+    await expect(field(p, 'agree')).not.toBeChecked()
+    await p.locator('#auth button[type=submit]').click()
+    await expect(field(p, 'agree')).toHaveJSProperty('checked', false)
+    assert.equal(await field(p, 'agree').evaluate((el) => el.validity.valueMissing), true)
+    await field(p, 'agree').check()
+  }
   await p.locator('#auth button[type=submit]').click()
   if (create) {
     await p.waitForURL('**/#backup', { timeout: 26000 })
@@ -95,6 +102,14 @@ async function db(a) {
   if (error) throw error
   const p = await client.from('profiles').select().eq('id', data.user.id).single()
   if (!p.data?.test_only) throw Error('Admin must isolate the test accounts before testing.')
+  const first = await client.rpc('terms_receipt')
+  assert.ifError(first.error)
+  assert(first.data)
+  const stale = await client.rpc('accept_terms', { terms_version: 'outdated', account_kind: a.kind })
+  assert(stale.error)
+  const retry = await client.rpc('accept_terms', { terms_version: TERMS_VERSION, account_kind: a.kind })
+  assert.ifError(retry.error)
+  assert.equal(retry.data, first.data)
   return { client, id: data.user.id }
 }
 let dates = []
@@ -250,6 +265,20 @@ async function run() {
     return
   }
   await Promise.all([auth(b, accounts[0]), auth(v, accounts[1])])
+  if (stage === 'consent') {
+    for (const p of [b, v]) {
+      await route(p, 'account')
+      await see(p, 'Terms of Service')
+      await see(p, TERMS_VERSION)
+      await see(p, 'Accepted on')
+      await p.locator('.agreement-receipt a').click()
+      await see(p, 'Availability and liability')
+    }
+    console.log(
+      'Accepted terms visible in both accounts. Idempotent receipts and stale version rejection passed.',
+    )
+    return
+  }
   if (stage === 'profiles') {
     await profile(b, true)
     await profile(v, false)

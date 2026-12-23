@@ -2112,3 +2112,70 @@ time {
 .stub p.calendar-note {
   font-size: 0.86rem;
 }
+
+/* Keep the consent separate from optional sign-in methods. */
+.consent {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.consent input {
+  width: 21px;
+  height: 21px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.consent label {
+  display: block;
+  line-height: 1.55;
+  font-weight: 500;
+  cursor: pointer;
+}
+.consent a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 670;
+}
+.consent a:hover {
+  color: var(--rust);
+}
+#google-entry {
+  display: grid;
+  gap: 8px;
+}
+#google-entry button {
+  width: 100%;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--muted);
+  min-height: 48px;
+}
+#google-entry button:hover {
+  background: var(--soft);
+}
+#google-entry p {
+  font-size: 0.875rem;
+  text-align: center;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.policy-date,
+.agreement-receipt {
+  font-variant-numeric: tabular-nums;
+}

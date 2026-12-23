@@ -1,6 +1,26 @@
 import { createClient } from '@supabase/supabase-js'
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_ANON_KEY } from '../config.js'
-const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+import { startGoogle, finishGoogle } from './oauth.js'
+import { TERMS_VERSION, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_ANON_KEY } from '../config.js'
+const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { flowType: 'pkce', detectSessionInUrl: false },
+})
+export const googleLogin = (role) => startGoogle(db.auth, role)
+export const googleReturn = () => finishGoogle(db.auth)
+export async function googleEnabled() {
+  try {
+    const response = await fetch(SUPABASE_URL + '/auth/v1/settings', {
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(6000),
+    })
+    return response.ok && (await response.json()).external?.google === true
+  } catch {
+    return false
+  }
+}
+export const receipt = () => result(db.rpc('terms_receipt'))
+export const acceptTerms = (kind) =>
+  result(db.rpc('accept_terms', { terms_version: TERMS_VERSION, account_kind: kind }))
 async function result(op) {
   const { data, error } = await op
   if (error) throw new Error(error.message)
@@ -30,8 +50,8 @@ async function accountAction(action, data) {
 }
 export const recover = (email, code, password) => accountAction('recover', { email, code, password })
 export const rotateCode = () => result(db.rpc('rotate_recovery_code'))
-export async function authenticate(email, password, kind) {
-  if (kind) await accountAction('register', { email, password, kind })
+export async function authenticate(email, password, kind, agree = false) {
+  if (kind) await accountAction('register', { email, password, kind, agree, terms_version: TERMS_VERSION })
   return (await result(db.auth.signInWithPassword({ email, password }))).user
 }
 export const logout = () => result(db.auth.signOut({ scope: 'local' }))

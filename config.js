@@ -1,4 +1,5 @@
 export const BUSINESS_NAME = 'Band Venue Match'
+export const TERMS_VERSION = '2026-12-23'
 export const SUPABASE_URL = 'https://kzuqqnxzkpsesymhviig.supabase.co'
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_nuz7LuGzQ1oG0fICWxC24A_jRpNyoS3'
 export const SUPABASE_ANON_KEY =
