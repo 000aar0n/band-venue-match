@@ -1,5 +1,7 @@
 # Live gig marketplace
 
+[Open the live app on GitHub Pages](https://000aar0n.github.io/band-venue-match/)
+
 A static single-page app with Supabase Auth, Postgres, Realtime, private Storage and signup and recovery Edge Functions. There is no payment processor. Agreements, offers, counteroffers and cancellations are recorded in Postgres.
 
 ## Run and configure
@@ -8,7 +10,25 @@ Use Node 22 or later. Run `npm ci`, `npm run build`, `npm test`, then `npm start
 
 Edit `BUSINESS_NAME` and public Supabase settings in [config.js](config.js). The builder uses that one value in navigation, static HTML, the PWA manifest, and copy. It generates both `docs/` for GitHub Pages and `dist/` for static hosts. Never add a Supabase service role or secret key. The Edge Function reads its server credentials from Supabase at runtime.
 
-## Deploy to GitHub Pages
+## Published site
+
+The source is on `main`. GitHub Pages serves the root of `gh-pages` over HTTPS. The published files are the contents of `docs/`, including `.nojekyll`. The app uses relative paths, so it works under `/band-venue-match/`.
+
+To publish a change, build and test on `main`, then commit and push the source and rebuilt `docs/`. Update `gh-pages` with the committed output using a normal fast-forward push from a clone of this repository.
+
+```bash
+git fetch origin main gh-pages
+tree=$(git rev-parse origin/main:docs)
+parent=$(git rev-parse origin/gh-pages)
+if [ "$tree" != "$(git rev-parse origin/gh-pages^{tree})" ]; then
+  release=$(git commit-tree "$tree" -p "$parent" -m "Publish $(git rev-parse --short origin/main)")
+  git push origin "$release:refs/heads/gh-pages"
+fi
+```
+
+Check [Pages deployments](https://github.com/000aar0n/band-venue-match/actions) for the result. Both the original static host and GitHub Pages use the same Supabase project. Sessions are specific to each site, so existing members should log in with their usual credentials.
+
+## Deploy a separate copy to a new GitHub repository
 
 The included [publisher](publish-pages.sh) uses the current authenticated GitHub CLI account. It creates a new public repository named `band-venue-match`, pushes main and enables Pages from main, folder `/docs`. It exits if the repository already exists. Use a GitHub login with repository creation, contents and Pages administration rights. After extracting the source archive, run `bash publish-pages.sh`. No Node installation is needed for this first push. After that, commit and push rebuilt docs along with source changes.
 
