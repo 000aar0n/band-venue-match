@@ -51,6 +51,17 @@ export const directory = (kind, me) =>
       ? db.from('profiles').select('*').eq('kind', kind).eq('published', true).order('name').order('id')
       : db.rpc('directory'),
   ).then((l) => l.filter((x) => x.kind === kind))
+export const savedProfiles = () =>
+  list(() =>
+    db
+      .from('saved_profiles')
+      .select('target_id,gig_date,target:profiles!saved_profiles_target_id_fkey(*)')
+      .order('created_at', { ascending: false })
+      .order('target_id'),
+  ).then((rows) => rows.filter((r) => r.target))
+export const saveListing = (target_id, gig_date) =>
+  result(db.from('saved_profiles').insert({ target_id, gig_date: gig_date || null }))
+export const unsaveListing = (id) => result(db.from('saved_profiles').delete().eq('target_id', id))
 export const action = (op, other_id, payload = {}) => result(db.rpc('respond', { op, other_id, payload }))
 export const report = (target_id, reason) => result(db.from('reports').insert({ target_id, reason }))
 export const contact = (data) => result(db.from('contact').insert(data))

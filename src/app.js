@@ -1,15 +1,21 @@
+import { downloadCalendar } from './calendar.js'
 import * as api from './data.js'
-import { genres, filterProfiles, fit, today, dateLabel, upcoming } from './domain.js'
+import { genres, filterProfiles, fit, today, dateLabel, upcoming, distance } from './domain.js'
 import { icon, e, btn, link, input, submit, area, empty, title, hero, header, footer, name } from './ui.js'
 import { info } from './info.js'
-import { editor, bindEditor, card, profileView, loadPictures, citySearch } from './profile.js'
-import { dashboard, chat, bubbles, offer, bindPay, gigView, requestView } from './booking.js'
+import { editor, bindEditor, card, profileView, loadPictures, citySearch, saveButton } from './profile.js'
+import { savedView, compareView, selectedDay } from './shortlist.js'
+import { dashboard, chat, bubbles, offer, bindPay, gigView, requestView, needsReply } from './booking.js'
 const $ = (s) => document.querySelector(s),
   main = $('main'),
   modal = $('dialog')
 let user,
   me,
   items = [],
+  saved = [],
+  sortBy = '',
+  chosenDate = '',
+  inboxUpdate = 0,
   kind = 'venue',
   profiles = [],
   filters = {},
@@ -101,10 +107,44 @@ async function newCode() {
   recoveryCode = code.match(/.{4}/g).join('-').toUpperCase()
   go('backup')
 }
+const isSaved = (id) => saved.some((s) => s.target_id === id)
+function updateReplies(rows) {
+  const pending = rows.filter((m) => needsReply(m, me)).length
+  for (const a of document.querySelectorAll('header [href="#matches"]')) {
+    a.querySelector('.reply-dot')?.remove()
+    if (pending)
+      a.insertAdjacentHTML(
+        'beforeend',
+        `<span class="reply-dot" aria-label="${pending} need a reply">${pending}</span>`,
+      )
+  }
+  const callout = $('#reply-alert')
+  if (callout)
+    callout.innerHTML = pending
+      ? link(
+          'matches',
+          pending === 1 ? '1 request needs your reply' : pending + ' requests need your reply',
+          'reply-link',
+          'Inbox',
+        )
+      : ''
+}
+async function checkReplies() {
+  if (!me?.published) return
+  const id = me.id,
+    mark = ++inboxUpdate
+  try {
+    const rows = await api.inbox(id)
+    if (mark === inboxUpdate && me?.id === id) {
+      items = rows
+      updateReplies(rows)
+    }
+  } catch {}
+}
 function directoryStatus() {
-  return `<div class="directory-status">
+  return `${me ? '<div id="reply-alert"></div>' : ''}<div class="directory-status">
  ${me ? (me.published ? `<div><strong>${e(me.name)}</strong> · Listed in ${me.kind === 'venue' ? 'Venues' : 'Bands'} · ${link('profile/' + me.id, 'My listing')} · ${link('edit', 'Edit')} · ${link('edit/dates', upcoming(me).length ? 'Manage dates' : 'Add dates')}</div>` : `<div>Your profile is private. ${link('edit', 'Finish and publish')}</div>`) : ''}
- <div>${link('how', 'How matching works')} <span aria-hidden="true">·</span> ${btn('refresh', 'Refresh', 'quiet')}</div>
+ <div>${link('how', 'How matching works')}</div>
  </div>`
 }
 function discovery(home) {
@@ -119,7 +159,7 @@ function discovery(home) {
  <div class="toolbar">
  <div class="switch" role="group" aria-label="Show profiles">${tabs}</div>
  <form id="search" class="search" role="search">
- <label class="searchbox">${icon('Search', 19)}<input type="search" aria-label="Search" name="q" value="${e(filters.q)}" placeholder="Search by name or city" autocomplete="off"></label>
+ <label class="searchbox">${icon('Search', 19)}<input type="search" aria-label="Search" name="q" value="${e(filters.q)}" placeholder="Search city or name" autocomplete="off"></label>
  <label class="searchbox"><select aria-label="Genre" name="genre"><option value="">All genres</option>${genres.map((g) => `<option ${g === filters.genre ? 'selected' : ''}>${e(g)}</option>`).join('')}</select></label>
  <label class="searchbox date ${filters.date ? 'filled' : ''}">${icon('CalendarDays', 17)}<span>Any date</span><input type="date" aria-label="Date" name="date" min="${today()}" value="${e(filters.date)}"></label>
  ${btn('filters', 'Filters', 'secondary', 'SlidersHorizontal')}</form></div>
@@ -128,8 +168,14 @@ function discovery(home) {
 function showResults() {
   if (!$('#results')) return
   const active = Object.values(filters).some(Boolean)
-  $('#search').hidden = !profiles.length && !active
-  $('.toolbar').classList.toggle('no-search', $('#search').hidden)
+  const rankable = me?.published && me.kind !== kind
+  const order = sortBy || (rankable ? 'fit' : 'soonest')
+  const options = [
+    ...(rankable ? [['fit', 'Best match']] : []),
+    ['soonest', 'Earliest date'],
+    ...(me?.city ? [['near', 'Closest first']] : []),
+    ['low', kind === 'venue' ? 'Highest budget' : 'Lowest fee'],
+  ]
   const calendars = filterProfiles(profiles, { ...filters, date: '' }, origin || me)
   const dates = [...new Set(calendars.flatMap((p) => upcoming(p)))].sort()
   const buttons = dates.length
@@ -137,13 +183,12 @@ function showResults() {
     : ''
   const list = filterProfiles(calendars, { date: filters.date }, origin || me)
     .map((p) => ({ p, score: fit(me, p, filters.date)?.score || 0 }))
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        (a.p.dates.find((d) => d >= today()) || 'z').localeCompare(
-          b.p.dates.find((d) => d >= today()) || 'z',
-        ),
-    )
+    .sort((a, b) => {
+      if (order === 'near') return distance(me, a.p) - distance(me, b.p)
+      if (order === 'low') return kind === 'venue' ? b.p.high - a.p.high : a.p.low - b.p.low
+      const dates = (upcoming(a.p)[0] || 'z').localeCompare(upcoming(b.p)[0] || 'z')
+      return order === 'fit' ? b.score - a.score || dates : dates || b.score - a.score
+    })
   const join = me
     ? !me.published
       ? link('edit', 'Finish profile', 'primary')
@@ -152,9 +197,13 @@ function showResults() {
   const scroll = $('.date-index > div')?.scrollLeft || 0
   $('#results').innerHTML =
     buttons +
-    (active ? btn('clear', 'Clear filters', 'quiet', 'X') : '') +
+    (active || list.length > 1
+      ? `<div class="result-tools">
+      ${active ? btn('clear', 'Clear filters', 'quiet', 'X') : ''}
+      ${list.length > 1 ? `<label>Sort by<select name="order" aria-label="Sort results">${options.map(([value, label]) => `<option value="${value}" ${value === order ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : ''}</div>`
+      : '') +
     (list.length
-      ? `<div class="grid">${list.map(({ p }) => card(p, me, filters.date)).join('')}</div>`
+      ? `<div class="grid">${list.map(({ p }) => card(p, me, filters.date, isSaved(p.id))).join('')}</div>`
       : active
         ? empty('Search', 'No results', 'Try a different city, date or genre.')
         : empty(
@@ -167,6 +216,13 @@ function showResults() {
                 : 'Looking for a place to play?',
             join,
           ))
+  const sort = $('[name="order"]')
+  if (sort)
+    sort.onchange = () => {
+      sortBy = sort.value
+      showResults()
+      $('[name="order"]')?.focus({ preventScroll: true })
+    }
   if ($('.date-index > div')) $('.date-index > div').scrollLeft = scroll
   document.querySelectorAll('[data-photo]').forEach((el) =>
     loadPictures(
@@ -181,26 +237,36 @@ async function refreshDirectory(force = false) {
   const result = $('#results')
   if (!result) return
   const run = ++refreshing
-  const list = await api.directory(kind, me)
+  const [list, stars] = await Promise.all([api.directory(kind, me), me ? api.savedProfiles() : []])
   if (seq !== token || run !== refreshing || !result.isConnected) return
   lastCheck = Date.now()
-  if (force || JSON.stringify(profiles) !== JSON.stringify(list)) {
+  if (
+    force ||
+    JSON.stringify(profiles) !== JSON.stringify(list) ||
+    JSON.stringify(stars) !== JSON.stringify(saved)
+  ) {
+    saved = stars
     profiles = list
     showResults()
   }
 }
 function checkDirectory() {
-  if (!document.hidden && $('#results') && Date.now() - lastCheck > 8000) refreshDirectory().catch(() => {})
+  if (!document.hidden && $('#results') && Date.now() - lastCheck > 8000) {
+    refreshDirectory().catch(() => {})
+    checkReplies()
+  }
 }
 window.addEventListener('online', checkDirectory)
 document.addEventListener('visibilitychange', checkDirectory)
 setInterval(checkDirectory, 30000)
 async function browse(home) {
   main.innerHTML = discovery(home)
+  checkReplies()
   const form = $('#search')
   form.onsubmit = (ev) => {
     ev.preventDefault()
     form.elements.q.blur()
+    $('#results').scrollIntoView({ block: 'nearest' })
   }
   form.oninput = () => {
     Object.assign(filters, Object.fromEntries(new FormData(form)))
@@ -254,7 +320,7 @@ async function account() {
  ${link('contact', 'Account help', 'quiet', 'Mail')}</section>`
 }
 async function render(quiet = false) {
-  let [page, id] = route()
+  let [page, id, ref] = route()
   page = page || 'home'
   if (
     !user &&
@@ -277,6 +343,7 @@ async function render(quiet = false) {
   if (page !== 'backup') recoveryCode = null
   if (page === 'backup' && user && !recoveryCode) return go('account')
   if (user && ['login', 'signup', 'recover'].includes(page)) return go(me.published ? 'home' : 'edit')
+  ++inboxUpdate
   const token = ++seq
   currentPage = page
   chatID = null
@@ -286,12 +353,14 @@ async function render(quiet = false) {
   }
   if (!quiet) main.innerHTML = '<div class="narrow">Loading…</div>'
   $('header').innerHTML = header(me, page)
+  if (me) updateReplies(items)
   document.title =
     name.replaceAll('&amp;', '&') + (page === 'home' ? '' : ' | ' + page[0].toUpperCase() + page.slice(1))
   try {
     if (['venues', 'bands', 'home'].includes(page)) {
       const next = page === 'home' ? (me?.kind === 'venue' ? 'band' : 'venue') : page.slice(0, -1)
       if (next !== kind) {
+        sortBy = ''
         filters = {}
         origin = null
       }
@@ -312,17 +381,38 @@ async function render(quiet = false) {
       }
     } else if (page === 'account') view = await account()
     else if (user) {
-      const result = await api.inbox(me.id)
+      const [result, stars] = await Promise.all([
+        api.inbox(me.id),
+        ['saved', 'compare', 'profile'].includes(page) ? api.savedProfiles() : saved,
+      ])
       if (seq !== token) return
       items = result
+      saved = stars
+      updateReplies(items)
+      if (page === 'saved' || page === 'compare') {
+        view = page === 'saved' ? savedView(me, saved) : compareView(me, saved)
+        ready = () =>
+          document
+            .querySelectorAll('[data-photo]')
+            .forEach((el) =>
+              loadPictures(el, saved.find((s) => s.target_id === el.dataset.photo)?.target, true).catch(() =>
+                el.remove(),
+              ),
+            )
+      }
       if (['matches', 'chats', 'gigs'].includes(page)) view = dashboard(page, me, items)
       if (['profile', 'offer'].includes(page)) {
         const p = id === me.id ? me : await api.profile(id)
         if (p && page === 'profile') {
-          view = profileView(p, me, findMatch(p.id), filters.date)
+          const fromSaved = ref === 'saved'
+          chosenDate = selectedDay(
+            p,
+            fromSaved ? saved.find((s) => s.target_id === id)?.gig_date : filters.date,
+          )
+          view = profileView(p, me, findMatch(p.id), chosenDate, isSaved(id), fromSaved)
           ready = () => loadPictures($('#pictures'), p).catch(() => {})
         } else if (p?.kind === 'band' && me?.kind === 'venue') {
-          view = offer(p, me)
+          view = offer(p, me, undefined, selectedDay(p, ref || filters.date))
           ready = () => bindPay()
         }
       }
@@ -414,11 +504,13 @@ function subscribe() {
         if (!user || modal.open) return
         if (['matches', 'gigs', 'chats', 'request', 'gig'].includes(currentPage)) render(true)
         else if (chatID && table === 'matches' && row.id === chatID && row.status !== 'matched') render()
+        else checkReplies()
       }, 450)
     },
     (s) => {
       connected = s === 'SUBSCRIBED'
       if (connected && chatID) loadThread()
+      else if (connected && $('#results')) checkReplies()
     },
   )
 }
@@ -456,6 +548,30 @@ async function doAction(a, value) {
         toast('Copy the selected code.')
       }
       break
+    case 'calendar': {
+      const m = findGig(value)
+      const g = m.gigs.find((g) => g.id === value)
+      downloadCalendar(g, getOffer(m, g.request_id))
+      break
+    }
+    case 'save-listing': {
+      const old = isSaved(value)
+      const date = currentPage === 'profile' ? chosenDate : filters.date
+      const page = currentPage
+      const owner = me.id
+      if (old) await api.unsaveListing(value)
+      else await api.saveListing(value, date)
+      if (me?.id !== owner) return
+      saved = await api.savedProfiles()
+      if (page !== currentPage) return
+      if (page === 'saved') await render(true)
+      else
+        for (const b of document.querySelectorAll('[data-do="save-listing"]')) {
+          if (b.dataset.value === value) b.outerHTML = saveButton(value, isSaved(value))
+        }
+      toast(old ? 'Removed from saved profiles.' : 'Saved to your private list.')
+      break
+    }
     case 'rotate':
       return newCode()
     case 'ondate': {
@@ -464,10 +580,6 @@ async function doAction(a, value) {
       input.dispatchEvent(new Event('input', { bubbles: true }))
       break
     }
-    case 'refresh':
-      await refreshDirectory(true)
-      toast('Directory updated.')
-      break
     case 'menu':
       $('#menu').hidden = !$('#menu').hidden
       $('.mobile').setAttribute('aria-expanded', String(!$('#menu').hidden))
@@ -488,6 +600,7 @@ async function doAction(a, value) {
     case 'kind':
       if (kind !== value) {
         kind = value
+        sortBy = ''
         filters = {}
         origin = null
         if (currentPage === 'home') {
@@ -501,6 +614,8 @@ async function doAction(a, value) {
       stop?.()
       user = me = null
       items = []
+      saved = []
+      sortBy = ''
       profiles = []
       filters = {}
       origin = null

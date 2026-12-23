@@ -24,7 +24,9 @@ try {
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   headless: true,
-  proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined,
+  proxy: process.env.HTTPS_PROXY
+    ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' }
+    : undefined,
 })
 const errors = [],
   events = []
@@ -269,6 +271,52 @@ async function run() {
     return
   }
   dates = JSON.parse(await readFile(dir + '/dates.json'))
+  if (stage === 'saved') {
+    const save = '[data-do="save-listing"]'
+    const atDate = '[data-do="ondate"][data-value="' + dates[1] + '"]'
+    for (const [p, account] of [
+      [b, band],
+      [v, venue],
+    ]) {
+      await see(p, '100% match')
+      await p.locator(atDate).click()
+      await expect(field(p, 'date')).toHaveValue(dates[1])
+      await p.locator('.card ' + save).click()
+      await expect(p.locator('.card ' + save)).toHaveAttribute('aria-pressed', 'true')
+      await p.reload()
+      await expect(p.locator('.card ' + save)).toHaveAttribute('aria-pressed', 'true')
+      await click(p, 'Saved')
+      await see(p, 'Private to you')
+      await expect(p.locator('.card time').first()).toHaveAttribute('datetime', dates[1])
+      await click(p, 'Compare')
+      await expect(p.locator('.comparison')).toContainText('100%')
+      await expect(p.locator('.comparison')).toContainText('Austin')
+      await shot(p, p === b ? 'compare-phone' : 'compare-desktop')
+      await p.locator('.comparison a').click()
+      await see(p, 'Selected date')
+      const res = await account.client.from('saved_profiles').select()
+      assert.ifError(res.error)
+      assert.equal(res.data.length, 1)
+      assert.equal(res.data[0].owner_id, account.id)
+      assert.equal(res.data[0].gig_date, dates[1])
+      if (p === b) {
+        const privateRows = await venue.client.from('saved_profiles').select()
+        assert.ifError(privateRows.error)
+        assert.deepEqual(privateRows.data, [])
+        await p.locator('main ' + save).click()
+        await expect(p.locator('main ' + save)).toHaveAttribute('aria-pressed', 'false')
+        await click(p, 'Back to saved')
+        await see(p, 'No saved venues yet')
+      } else {
+        await click(p, 'Send booking request')
+        await expect(field(p, 'gig_date')).toHaveValue(dates[1])
+      }
+      const m = await account.client.from('matches').select()
+      assert.deepEqual(m.data, [])
+    }
+    console.log('Private saves, persistence, removal, date transfer and comparison OK')
+    return
+  }
   if (stage === 'shortcuts') {
     await see(b, '100% match')
     const dateButton = b.locator('[data-do="ondate"][data-value="' + dates[1] + '"]')
@@ -387,9 +435,12 @@ async function run() {
     const tamper = await band.client.from('profiles').update({ name: 'Wrong' }).eq('id', venue.id).select()
     assert(!tamper.data?.length)
     console.log('cross-account edit denied')
-    await route(v, 'matches')
+    await expect(v.locator('#reply-alert')).toContainText('1 request needs your reply', { timeout: 35000 })
+    await click(v, '1 request needs your reply')
+    await expect(v.locator('.reply-needed').first()).toContainText('Your reply needed')
     await click(v, 'Accept pitch')
     await see(v, 'Matched')
+    await expect(v.locator('.reply-dot')).toHaveCount(0)
     await click(v, 'Send booking request')
     await expect(field(v, 'gig_date')).toHaveValue(dates[0])
     await v.locator('[data-pick="' + dates[1] + '"]').click()
@@ -432,6 +483,15 @@ async function run() {
       ])
         await see(p, text)
       await shot(p, p === b ? 'gig-mobile' : 'gig-desktop')
+      const [download] = await Promise.all([p.waitForEvent('download'), click(p, 'Add to calendar')])
+      const cal = await readFile(await download.path(), 'utf8')
+      assert.equal(download.suggestedFilename(), 'gig-' + dates[0] + '.ics')
+      assert(cal.includes('SUMMARY:Test Band at Test Venue'))
+      const start = Date.parse(request.starts_at)
+      const iso = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'
+      assert(cal.includes('DTSTART:' + iso(start)))
+      assert(cal.includes('DTEND:' + iso(start + 45 * 60000)))
+      assert(!cal.includes('$525'))
       await click(p, 'Open chat')
       await see(p, 'You matched')
     }
@@ -471,7 +531,8 @@ async function run() {
     await shot(b, 'filtered')
     await click(b, 'Clear filters')
     await see(b, 'Test Venue')
-    console.log('directory filters OK')
+    assert.deepEqual((await venue.client.from('saved_profiles').select()).data, [])
+    console.log('directory filters and clearing saves after a block OK')
     await route(v, 'bands')
     await click(v, 'View profile')
     await click(v, 'Send booking request')
@@ -574,6 +635,7 @@ async function run() {
     await fill(b, 'reason', 'QA schedule change')
     await b.locator('dialog button[type=submit]').click()
     await see(b, 'Cancelled gig')
+    await expect(b.locator('[data-do="calendar"]')).toHaveCount(0)
     await route(v, 'gigs')
     await v.locator('.gig-card').click()
     await see(v, 'QA schedule change')

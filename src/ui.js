@@ -162,6 +162,7 @@ export function header(me, page) {
       venues: 'home',
       bands: 'home',
       profile: 'home',
+      compare: 'saved',
       chat: 'chats',
       gig: 'gigs',
       offer: 'matches',
@@ -170,7 +171,8 @@ export function header(me, page) {
       edit: 'account',
       backup: 'account',
     }[page] || page
-  const list = items.map(([route, text]) => link(route, text, route === current ? 'active' : '')).join('')
+  const desktop = me ? [items[0], ['saved', 'Saved'], ...items.slice(1)] : items
+  const list = desktop.map(([route, text]) => link(route, text, route === current ? 'active' : '')).join('')
   const phone = me && !['edit', 'backup'].includes(page)
   const tabs = [...items, ['account', 'Account']]
   const bar = phone
@@ -179,7 +181,7 @@ export function header(me, page) {
   const actions = me
     ? link('account', 'My account', 'profile-link', 'CircleUserRound')
     : link('login', 'Log in', 'login') + link('signup', 'Sign up', 'primary')
-  return `<div class="wrap nav ${phone ? 'signed' : me ? 'setting-up' : 'visitor'}">${logo}<nav aria-label="Main">${list}</nav><div class="actions">${actions}</div>${phone ? link('how', 'Help', 'quick-help') : ''}<button type="button" class="mobile" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-do="menu">${icon('Menu', 24)}</button></div>
+  return `<div class="wrap nav ${phone ? 'signed' : me ? 'setting-up' : 'visitor'}">${logo}<nav aria-label="Main">${list}</nav><div class="actions">${actions}</div>${phone ? link('saved', 'Saved', 'quick-help', 'Heart') : ''}<button type="button" class="mobile" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-do="menu">${icon('Menu', 24)}</button></div>
  <nav id="menu" aria-label="Mobile" hidden>${list}${me ? link('account', 'My account') : link('login', 'Log in') + link('signup', 'Sign up', 'join-link')}</nav>${bar}`
 }
 export function footer() {

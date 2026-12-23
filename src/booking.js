@@ -17,6 +17,15 @@ import { dateInZone, dateLabel, sharedDates, upcoming, gear, models, pay } from 
 import { avatar, where } from './profile.js'
 const label = (m) => m.person?.name || 'Unavailable profile'
 const pending = (m) => m.requests.find((r) => r.status === 'pending')
+export function needsReply(m, me) {
+  const r = pending(m)
+  return Boolean(
+    me &&
+    m.person &&
+    m.status !== 'blocked' &&
+    (r ? r.proposer !== me.id : m.status === 'pitched' && me.kind === 'venue'),
+  )
+}
 const stamp = (r) => dateLabel(r.gig_date) + ' · ' + r.set_time.slice(0, 5)
 const terms = (r) =>
   facts({
@@ -28,7 +37,7 @@ const terms = (r) =>
     'Band pay': pay(r),
     'Venue provides': r.equipment.join(', ') || 'Nothing listed',
   })
-export function offer(p, me, r) {
+export function offer(p, me, r, preferred) {
   const zone = r?.time_zone || me.time_zone
   const firstDay = dateInZone(zone)
   const [band, venue] = me.kind === 'band' ? [me, p] : [p, me]
@@ -37,7 +46,7 @@ export function offer(p, me, r) {
   return `<section class="narrow">${title(r ? 'Counteroffer' : 'Booking request', p.name)}
  <p>${r ? 'Change the date or pay. Other terms stay the same.' : 'Set times use the venue’s local clock. All amounts are in USD.'}</p>
  <form class="panel" id="offer" data-open="${e(JSON.stringify(open))}" data-person="${p.id}" data-request="${r?.id || ''}">
- ${input('gig_date', 'Gig date', 'date', r?.gig_date || common[0] || open[0], `required min="${firstDay}"`)}
+ ${input('gig_date', 'Gig date', 'date', r?.gig_date || preferred || common[0] || open[0], `required min="${firstDay}"`)}
  ${
    open.length
      ? `<fieldset><legend>Venue dates</legend><div class="chips">${open
@@ -127,7 +136,7 @@ export function gigView(m, g) {
  ${terms(r)}<p>Agreed ${new Date(g.confirmed_at).toLocaleDateString()}. Payment is arranged directly.</p>
  ${g.cancelled_at ? `<p class="danger">Cancelled by ${e(g.cancelled_by === m.band_id ? g.band_name : g.venue_name)} on ${new Date(g.cancelled_at).toLocaleDateString()}</p><p>${e(g.reason)}</p>` : ''}
  <div class="row">${m.status === 'matched' ? link('chat/' + m.id, 'Open chat', 'secondary', 'MessageCircle') : ''}
- ${g.cancelled_at ? '' : btn('cancel', 'Cancel gig', 'quiet danger', '', g.id)}</div></article>${link('gigs', 'All gigs', 'quiet')}</section>`
+ ${g.cancelled_at ? '' : btn('calendar', 'Add to calendar', 'secondary', 'CalendarDays', g.id) + btn('cancel', 'Cancel gig', 'quiet danger', '', g.id)}</div>${g.cancelled_at ? '' : '<p class="calendar-note">Open the downloaded file in your calendar. Later changes won’t sync.</p>'}</article>${link('gigs', 'All gigs', 'quiet')}</section>`
 }
 export function dashboard(page, me, matches) {
   const band = me.kind === 'band',
@@ -140,6 +149,7 @@ export function dashboard(page, me, matches) {
       m.status !== 'blocked' &&
       (chats ? m.status === 'matched' : m.status !== 'declined' || m.requests.length),
   )
+  if (!chats) active.sort((a, b) => Number(needsReply(b, me)) - Number(needsReply(a, me)))
   const rows = gigs
     ? matches
         .flatMap((m) => m.gigs.map((g) => ({ m, g, r: m.requests.find((r) => r.id === g.request_id) })))
@@ -160,9 +170,11 @@ export function dashboard(page, me, matches) {
               : m.status === 'declined'
                 ? 'Declined'
                 : 'Booking request'
-        return `<article class="panel">
+        const reply = !chats && needsReply(m, me)
+        return `<article class="panel ${reply ? 'reply-needed' : ''}">
+   ${reply ? '<small class="reply-label">Your reply needed</small>' : ''}
    <a href="#profile/${m.other}" class="row">${avatar(m.person)}<div><h3>${e(label(m))}</h3>${where(m.person)}</div></a><small>${status}</small>
-   ${r && !chats ? `<p>${stamp(r)} · ${pay(r)}<br>${r.proposer === me.id ? 'Waiting for a reply' : 'Your reply needed'}</p>` : ''}
+   ${r && !chats ? `<p>${stamp(r)} · ${pay(r)}${r.proposer === me.id ? '<br>Waiting for a reply' : ''}</p>` : ''}
    <div class="row">
    ${m.status === 'pitched' && !band ? btn('match', 'Accept pitch', 'primary', 'Check', m.other) + btn('pass', 'Decline', 'secondary', '', m.other) : ''}
    ${m.status === 'matched' ? link('chat/' + m.id, 'Open chat', 'secondary', 'MessageCircle') : ''}

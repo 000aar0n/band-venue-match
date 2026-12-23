@@ -1,5 +1,5 @@
-const cacheName = 'live-gigs-' + self.registration.scope + '-7d3de7c8c1d4b0'
-const files = ["./","./amp.svg","./app.js?v=f5212e6702c1","./app.webmanifest","./body.woff2?v=9fea608a947e","./case.svg","./display.woff2?v=6e4f2958c3a7","./icon-192.png","./icon-512.png","./index.html","./mark.svg","./mic.webp","./styles.css?v=cedb5de928fd"]
+const cacheName = 'live-gigs-' + self.registration.scope + '-0b1ad6439cc988'
+const files = ["./","./amp.svg","./app.js?v=8a5fb316b119","./app.webmanifest","./body.woff2?v=9fea608a947e","./case.svg","./display.woff2?v=6e4f2958c3a7","./icon-192.png","./icon-512.png","./index.html","./mark.svg","./mic.webp","./styles.css?v=32a99c3f300c"]
 self.addEventListener('install', (e) =>
   e.waitUntil(
     caches

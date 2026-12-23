@@ -44,7 +44,7 @@ const content = {
     ],
     [
       'Private records',
-      'Only participants can read their pitches, offers and confirmed gigs through the app. Only active matches can read chat. Reports go to the operator. Authorized administrators can review records for support, safety or legal needs. Messages are stored on the server and are not end-to-end encrypted.',
+      'Only you can see which profiles and dates you save. Blocking removes your saves of each other. Only participants can read their pitches, offers and confirmed gigs through the app. Only active matches can read chat. Reports go to the operator. Authorized administrators can review records for support, safety or legal needs. Messages are stored on the server and are not end-to-end encrypted.',
     ],
     [
       'Service providers',
@@ -87,6 +87,14 @@ const content = {
     [
       'How does a match happen?',
       'A band sends a pitch. A venue can accept the pitch or send terms back. A venue can also start with a booking request. Accepting that request or a counter confirms the gig and opens chat. A counter alone keeps the offer open.',
+    ],
+    [
+      'How do I compare bands or venues?',
+      'Log in and tap the heart on a listing. If you picked a date, it stays with the saved profile. Open Saved, then Compare to see fees, dates and equipment side by side. Saving is private and does not send a request.',
+    ],
+    [
+      'What needs my reply?',
+      'Open Matches to see incoming pitches and offers first. Accept a pitch to start a chat. Accept a booking request only when you agree to the date, time and pay. You can also suggest a change or decline.',
     ],
     [
       'How do scores work?',

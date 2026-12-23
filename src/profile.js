@@ -38,23 +38,37 @@ export const score = (m, short = false) => {
 function dateList(p, selected = '', full = false) {
   const open = upcoming(p)
   const show = selected && open.includes(selected) ? [selected, ...open.filter((d) => d !== selected)] : open
-  const formatted = show.map((d) => `<time datetime="${d}">${dateLabel(d)}</time>`)
+  const formatted = show.map(
+    (d) => `<time datetime="${d}" ${selected === d ? 'class="picked-day"' : ''}>${dateLabel(d)}</time>`,
+  )
   return `<div class="date-list"><strong>${icon('CalendarDays', 17)}${p.kind === 'band' ? 'Available dates' : 'Open dates'}</strong>
  ${formatted.length ? formatted.slice(0, full ? 10 : 2).join('') : '<span>No upcoming dates listed</span>'}
  ${formatted.length > (full ? 10 : 2) ? `<details><summary>More dates</summary>${formatted.slice(full ? 10 : 2).join('')}</details>` : ''}
  ${p.kind === 'venue' && p.nights?.length ? `<span>Preferred days · ${e(p.nights.join(', '))}</span>` : ''}</div>`
 }
-export const card = (p, me, date) => {
+export const saveButton = (id, saved) =>
+  `<button type="button" class="save-profile" data-do="save-listing" aria-pressed="${!!saved}" data-value="${id}">${icon('Heart', 18)}${saved ? 'Saved' : 'Save'}</button>`
+export const card = (p, me, date, saved = false, fromSaved = false) => {
   const match = fit(me, p, date),
     own = me && me.id === p.id,
     band = p.kind === 'band'
-  return `<article class="panel card">${own ? '<small>Your listing</small>' : ''}
- ${p.photos?.length ? `<div class="room" data-photo="${p.id}"></div>` : ''}
- <div class="row">${avatar(p)}<div><h3>${e(p.name)}</h3>${where(p)}</div></div>${tags(p.genres)}
- <p>${band ? 'Draws ' + p.draw + ' · ' + p.minutes + ' min' : p.capacity + ' capacity · ' + e(p.age)} ·${money(p)}</p>
- ${dateList(p, date)}
- ${score(match, true)}
- ${own ? link('profile/' + p.id, 'View my profile', 'secondary') : me ? link('profile/' + p.id, 'View profile', 'secondary') : link('signup/' + (band ? 'venue' : 'band'), 'Join to see match', 'secondary')}</article>`
+  const path = me ? 'profile/' + p.id + (fromSaved ? '/saved' : '') : 'signup/' + (band ? 'venue' : 'band')
+  const action = own ? 'View my profile' : me ? 'View profile' : 'Join to see match'
+  const photo = p.photos?.length ? `<div class="room" data-photo="${p.id}"></div>` : ''
+  return `<article class="panel card">
+  ${photo}
+  <div class="listing-summary">
+   ${own ? '<small>Your listing</small>' : ''}
+   <div class="row">${avatar(p)}<div><h3>${me ? link(path, p.name) : e(p.name)}</h3>${where(p)}</div></div>
+   ${tags(p.genres)}
+   <p>${band ? 'Draws ' + p.draw + ' · ' + p.minutes + ' min' : p.capacity + ' capacity · ' + e(p.age)}<br>${band ? 'Fee' : 'Budget'} ·${money(p)}</p>
+  </div>
+  ${dateList(p, date)}
+  <div class="listing-next">
+   ${score(match, true)}
+   <div class="card-actions">${link(path, action, me ? 'primary' : 'secondary')}${me && me.kind !== p.kind ? saveButton(p.id, saved) : ''}</div>
+  </div>
+  </article>`
 }
 export async function loadPictures(target, p, one = false) {
   const urls = await api.photos(p)
@@ -63,7 +77,7 @@ export async function loadPictures(target, p, one = false) {
     .map((url) => `<img src="${e(url)}" alt="Room at ${e(p.name)}" loading="lazy">`)
     .join('')
 }
-export function profileView(p, me, m, date) {
+export function profileView(p, me, m, date, saved = false, fromSaved = false) {
   const band = p.kind === 'band',
     own = p.id === me.id
   const pending = m?.requests.find((r) => r.status === 'pending')
@@ -99,14 +113,20 @@ export function profileView(p, me, m, date) {
           actions +=
             btn('match', 'Accept pitch', 'primary', 'Check', p.id) +
             btn('pass', 'Decline', 'secondary', '', p.id)
-        actions += link('offer/' + p.id, 'Send booking request', 'primary', 'CalendarDays')
+        actions += link(
+          'offer/' + p.id + (date ? '/' + date : ''),
+          'Send booking request',
+          'primary',
+          'CalendarDays',
+        )
       } else if (m?.status === 'pitched') actions += link('matches', 'Pitch sent', 'secondary', 'Check')
       else if (m?.status !== 'matched') actions += btn('pitch', 'Send pitch', 'primary', 'Send', p.id)
     }
   }
-  return `<section class="narrow">${title(p.name, p.kind)}<p>${e(p.neighborhood)} · ${e(p.city)}</p>
+  if (me.kind !== p.kind) actions += saveButton(p.id, saved)
+  return `<section class="narrow listing-detail"><div class="return-link">${link(fromSaved ? 'saved' : p.kind + 's', fromSaved ? 'Back to saved' : 'Back to ' + p.kind + 's', 'quiet', 'ChevronLeft')}</div>${title(p.name, p.kind)}<p>${e(p.neighborhood)} · ${e(p.city)}</p>
  ${!own && me.published && me.kind !== p.kind && !pending && m?.status !== 'matched' ? `<p>${band ? 'Send the date and pay you have in mind. The band can accept, decline or suggest a change.' : m?.status === 'pitched' ? 'You’ve sent a pitch. Check Matches for a reply.' : 'A pitch tells this venue you’d like to play here. If they say yes, you can message each other.'}</p>` : ''}
- <div class="row">${actions}</div>${dateList(p, date, true)}${score(fit(me, p, date))}
+ <div class="row">${actions}</div>${date ? '<p class="saved-day">Selected date · ' + dateLabel(date) + '</p>' : ''}${dateList(p, date, true)}${score(fit(me, p, date), true)}
  <div class="gallery" id="pictures"></div>
  <article class="panel">${facts(details)}
  ${urls.length ? `<div class="row">${urls.map((s) => `<a class="secondary" target="_blank" rel="noopener noreferrer" href="${e(musicURL(s, p.links[s]))}">${icon('Music2')}${s}</a>`).join('')}</div>` : ''}

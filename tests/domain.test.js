@@ -103,3 +103,56 @@ test('preferred weekdays do not open dates and every score explains its points',
   )
   assert.equal(fit(band, { ...venue, dates: ['2099-05-29'] }).score, 85)
 })
+
+test('a comparison keeps open dates, flags withdrawn ones and escapes names', async () => {
+  const { compareView, selectedDay } = await import('../src/shortlist.js')
+  const first = { ...venue, id: 'first', name: 'A & B', equipment: ['Stage'], models: ['Flat fee'] }
+  const second = { ...first, id: 'second', name: 'Second', capacity: 500, dates: [] }
+  const rows = [first, second].map((target) => ({ target, gig_date: date }))
+  const html = compareView(band, rows)
+  assert.equal(selectedDay(second, date), '')
+  assert.equal(selectedDay(first, date), date)
+  for (const value of [
+    'A &amp; B',
+    'Second',
+    '100%',
+    '70%',
+    'No longer open',
+    '500 people',
+    '150 people',
+    'profile/first/saved',
+  ])
+    assert(html.includes(value), value)
+})
+test('incoming pitches and offers come first and blocked matches need no reply', async () => {
+  const { dashboard, needsReply } = await import('../src/booking.js')
+  const me = { ...venue, id: 'owner' }
+  const waiting = { person: band, status: 'matched', other: 'other', requests: [] }
+  const pitch = { ...waiting, person: { ...band, name: 'Incoming' }, status: 'pitched' }
+  const reply = (proposer) => ({ ...waiting, requests: [{ status: 'pending', proposer }] })
+  assert(needsReply(pitch, me))
+  assert(!needsReply(pitch, band))
+  assert(!needsReply(reply('owner'), me))
+  assert(needsReply(reply('other'), me))
+  assert(!needsReply({ ...pitch, status: 'blocked' }, me))
+  const html = dashboard('matches', me, [waiting, pitch])
+  assert(html.indexOf('Incoming') < html.indexOf('>Band<'))
+})
+test('the event uses the stored instant, preserves Unicode, omits pay and rejects cancellations', async () => {
+  const { calendarEvent } = await import('../src/calendar.js')
+  const g = {
+    id: 'a',
+    confirmed_at: '2026-12-02T22:13:10Z',
+    band_name: 'á'.repeat(51) + '\nX-KEY:bad',
+    venue_name: 'A, B; C',
+  }
+  const r = { starts_at: '2027-01-01T20:30:00-06:00', minutes: 45, amount: 525 }
+  const text = calendarEvent(g, r)
+  assert(text.includes('DTSTART:20270102T023000Z'))
+  assert(text.includes('DTEND:20270102T031500Z'))
+  assert(!text.includes('525'))
+  assert(!text.includes('\nX-KEY:bad'))
+  assert(text.replaceAll('\r\n ', '').includes('A\\, B\\; C'))
+  assert(text.split('\r\n').every((line) => Buffer.byteLength(line) <= 75))
+  assert.throws(() => calendarEvent({ ...g, cancelled_at: g.confirmed_at }, r))
+})
