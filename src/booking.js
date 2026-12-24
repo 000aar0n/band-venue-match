@@ -12,6 +12,7 @@ import {
   title,
   facts,
   controls,
+  termsLink,
 } from './ui.js'
 import { dateInZone, dateLabel, sharedDates, upcoming, gear, models, pay } from './domain.js'
 import { avatar, where } from './profile.js'
@@ -69,6 +70,7 @@ export function offer(p, me, r, preferred) {
      : `${terms(r)}<input type="hidden" name="model" value="${e(r.model)}">`
  }
  <div id="pay"></div>
+ <p class="booking-notice">If accepted, this offer may bind the band and venue. You arrange payment directly. Read the ${termsLink}.</p>
  ${submit(r ? 'Send counteroffer' : 'Send booking request', 'Send')}</form></section>`
 }
 export function bindPay(r) {
@@ -123,7 +125,7 @@ export function requestView(m, r, me) {
   const gig = m.gigs.find((g) => g.request_id === r.id)
   return `<section class="narrow">${title('Booking request', label(m))}
  <article class="panel"><h3>${r.status === 'pending' ? (recipient ? 'Waiting for your reply' : 'Sent for review') : e(r.status)}</h3>${terms(r)}
- ${r.status === 'pending' && recipient ? `<p>Accept to confirm this gig. To suggest another date or amount, choose Change offer.</p><div class="row">${btn('accept', 'Accept and confirm gig', 'primary', 'Check', r.id)}${link('counter/' + r.id, 'Change offer', 'secondary', 'Pencil')}${btn('decline', 'Decline', 'secondary', 'X', r.id)}</div>` : ''}
+ ${r.status === 'pending' && recipient ? `<p class="booking-notice">Accepting confirms the gig and may create a binding agreement between the band and venue. Check the date and pay first. Read the ${termsLink}.</p><div class="row">${btn('accept', 'Accept and confirm gig', 'primary', 'Check', r.id)}${link('counter/' + r.id, 'Change offer', 'secondary', 'Pencil')}${btn('decline', 'Decline', 'secondary', 'X', r.id)}</div>` : ''}
  ${r.status === 'pending' && !recipient ? '<p>Waiting for their answer. Check Matches for updates.</p>' : ''}
  ${gig ? link('gig/' + gig.id, 'View gig', 'primary', 'Ticket') : ''}
  </article>${m.status === 'matched' ? link('chat/' + m.id, 'Open chat', 'secondary', 'MessageCircle') : ''}${link('matches', 'All matches', 'quiet')}</section>`
@@ -133,7 +135,7 @@ export function gigView(m, g) {
   return `<section class="narrow">${title(g.cancelled_at ? 'Cancelled gig' : 'Confirmed gig', stamp(r))}
  <article class="panel stub"><span class="ticket">${icon('Ticket', 30)}${e(g.venue_name)}</span>
  <h2>${e(g.band_name)}</h2><p>${e(g.venue_area)} · ${e(g.venue_city)} · ${e(g.age)}</p>
- ${terms(r)}<p>Agreed ${new Date(g.confirmed_at).toLocaleDateString()}. Payment is arranged directly.</p>
+ ${terms(r)}<p>Agreed ${new Date(g.confirmed_at).toLocaleDateString()}. Payment is arranged directly. ${termsLink}</p>
  ${g.cancelled_at ? `<p class="danger">Cancelled by ${e(g.cancelled_by === m.band_id ? g.band_name : g.venue_name)} on ${new Date(g.cancelled_at).toLocaleDateString()}</p><p>${e(g.reason)}</p>` : ''}
  <div class="row">${m.status === 'matched' ? link('chat/' + m.id, 'Open chat', 'secondary', 'MessageCircle') : ''}
  ${g.cancelled_at ? '' : btn('calendar', 'Add to calendar', 'secondary', 'CalendarDays', g.id) + btn('cancel', 'Cancel gig', 'quiet danger', '', g.id)}</div>${g.cancelled_at ? '' : '<p class="calendar-note">Open the downloaded file in your calendar. Later changes won’t sync.</p>'}</article>${link('gigs', 'All gigs', 'quiet')}</section>`

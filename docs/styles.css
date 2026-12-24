@@ -2185,3 +2185,59 @@ time {
 .agreement-receipt {
   font-variant-numeric: tabular-nums;
 }
+
+.legal-page .nav {
+  display: flex;
+}
+.terms .terms-tools {
+  gap: 8px 16px;
+}
+.terms .terms-tools a.quiet {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.booking-notice {
+  border-left: 3px solid var(--accent);
+  padding: 4px 0 4px 15px;
+}
+@media print {
+  body:has(.terms),
+  html:has(.terms) {
+    background: white;
+    color: black;
+    display: block;
+  }
+  .terms .terms-tools,
+  .terms-contact,
+  body:has(.terms) footer,
+  body:has(.terms):not(.legal-page) header {
+    display: none;
+  }
+  .terms.narrow {
+    display: block;
+    width: 100%;
+    padding-block: 20px 0;
+  }
+  .terms.prose article {
+    display: block;
+    break-inside: avoid;
+    padding-block: 10px;
+  }
+  .terms.prose h1 {
+    font-size: 25pt;
+    margin-bottom: 14px;
+  }
+  .terms.prose h2 {
+    font-size: 13pt;
+    margin-bottom: 6px;
+  }
+  .terms.prose p {
+    font-size: 11pt;
+    line-height: 1.45;
+    color: black;
+  }
+  .legal-page .nav {
+    height: 44px;
+    width: 100%;
+  }
+}

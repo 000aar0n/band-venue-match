@@ -29,7 +29,7 @@ self.addEventListener('fetch', (e) => {
   )
     return
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(async () => (await caches.open(cacheName)).match('./')))
+    e.respondWith(fetch(e.request).catch(async () => (await caches.open(cacheName)).match(e.request)))
   } else {
     e.respondWith(caches.open(cacheName).then(async (c) => (await c.match(e.request)) || fetch(e.request)))
   }

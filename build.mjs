@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
 import sharp from 'sharp'
 import { BUSINESS_NAME, SUPABASE_URL } from './config.js'
+import { termsPage, termsText, termsDownload } from './src/info.js'
+import { name } from './src/ui.js'
 const root = 'dist/'
 await mkdir(root, { recursive: true })
 await cp('assets', root, { recursive: true })
@@ -44,6 +46,25 @@ const html = (await readFile('index.html', 'utf8'))
   .replace('__WS__', SUPABASE_URL.replace('https:', 'wss:'))
 await writeFile(root + 'index.html', html)
 await writeFile(root + '.nojekyll', '')
+// The public terms stay readable without JavaScript or a connection to the account service.
+await writeFile(root + termsDownload, termsText())
+await writeFile(root + 'terms.html', `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Terms of Service | ${name}</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="${paths.get('styles.css')}">
+</head>
+<body class="legal-page">
+  <header><div class="wrap nav"><a class="brand" href="./"><img src="mark.svg" width="38" height="38" alt="">${name}</a></div></header>
+  <main>${termsPage(true)}</main>
+</body>
+</html>
+`)
 const icons = []
 for (const n of [192, 512]) {
   const mark = await sharp('assets/mark.svg')
@@ -75,7 +96,7 @@ await writeFile(
   ),
 )
 const files = (await readdir(root)).filter(
-  (f) => !['sw.js', 'cities.json', '.nojekyll'].includes(f) && !f.endsWith('.txt'),
+  (f) => !['sw.js', 'cities.json', '.nojekyll'].includes(f) && (!f.endsWith('.txt') || f === termsDownload),
 )
 const hash = createHash('sha256')
 for (const f of files) hash.update(await readFile(root + f))

@@ -2,7 +2,22 @@ import { TERMS_VERSION } from '../config.js'
 import { downloadCalendar } from './calendar.js'
 import * as api from './data.js'
 import { genres, filterProfiles, fit, today, dateLabel, upcoming, distance } from './domain.js'
-import { icon, e, btn, link, input, submit, area, empty, title, hero, header, footer, name } from './ui.js'
+import {
+  termsLink,
+  icon,
+  e,
+  btn,
+  link,
+  input,
+  submit,
+  area,
+  empty,
+  title,
+  hero,
+  header,
+  footer,
+  name,
+} from './ui.js'
 import { info } from './info.js'
 import { editor, bindEditor, card, profileView, loadPictures, citySearch, saveButton } from './profile.js'
 import { savedView, compareView, selectedDay } from './shortlist.js'
@@ -80,7 +95,7 @@ function roles(role) {
   return `<fieldset><legend>What would you like to do?</legend><div class="two roles">${['band', 'venue'].map((k) => `<label><input type="radio" name="kind" value="${k}" required ${role === k ? 'checked' : ''}><span>${icon(k === 'band' ? 'Guitar' : 'Building2', 26)}${k === 'band' ? 'Find venues' : 'Find bands'}<em>${k === 'band' ? 'I’m in a band' : 'I run a venue'}</em></span></label>`).join('')}</div></fieldset>`
 }
 function consent() {
-  return `<div class="consent"><input name="agree" id="agree" type="checkbox" required><label for="agree">I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Service</a> and have read the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>.</label></div>`
+  return `<div class="consent"><input name="agree" id="agree" type="checkbox" required><label for="agree">I agree to the ${termsLink} and have read the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>.</label></div>`
 }
 function reviewTerms() {
   return `<section class="narrow auth">${title(me ? 'Review the Terms' : 'Finish signing up')}

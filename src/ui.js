@@ -184,8 +184,9 @@ export function header(me, page) {
   return `<div class="wrap nav ${phone ? 'signed' : me ? 'setting-up' : 'visitor'}">${logo}<nav aria-label="Main">${list}</nav><div class="actions">${actions}</div>${phone ? link('saved', 'Saved', 'quick-help', 'Heart') : ''}<button type="button" class="mobile" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-do="menu">${icon('Menu', 24)}</button></div>
  <nav id="menu" aria-label="Mobile" hidden>${list}${me ? link('account', 'My account') : link('login', 'Log in') + link('signup', 'Sign up', 'join-link')}</nav>${bar}`
 }
+export const termsLink = '<a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>'
 export function footer() {
-  return `<div class="wrap foot">${logo}<nav aria-label="Info">${['Terms', 'Privacy', 'Safety', 'FAQ', 'Contact'].map((t) => link(t.toLowerCase(), t)).join('')}</nav></div>`
+  return `<div class="wrap foot">${logo}<nav aria-label="Info">${termsLink}${['Privacy', 'Safety', 'FAQ', 'Contact'].map((t) => link(t.toLowerCase(), t)).join('')}</nav></div>`
 }
 export function hero() {
   return `<section class="hero"><div class="wrap stage">

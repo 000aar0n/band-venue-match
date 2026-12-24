@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 const types = {
   '.js': 'text/javascript',
+  '.txt': 'text/plain; charset=utf-8',
   '.css': 'text/css',
   '.html': 'text/html',
   '.svg': 'image/svg+xml',

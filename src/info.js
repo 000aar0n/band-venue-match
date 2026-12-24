@@ -1,12 +1,12 @@
-import { TERMS_VERSION } from '../config.js'
-import { name, link, title, input, submit, choices, area, icon } from './ui.js'
+import { BUSINESS_NAME, TERMS_VERSION } from '../config.js'
+import { e, link, title, input, submit, choices, area, icon } from './ui.js'
 import { scoringRules } from './domain.js'
 const content = {
   terms: [
     'Terms of Service',
     [
       'What we do',
-      `${name} helps bands and venues find each other, message after matching and record bookings. These Terms are between you and the operator of ${name}. Each show is arranged directly between the band and the venue. We do not organize the event, employ performers, represent either side, handle money or insure the gig.`,
+      `${BUSINESS_NAME} helps bands and venues find each other, message after matching and record bookings. These Terms are between you and the operator of ${BUSINESS_NAME}. Each show is arranged directly between the band and the venue. We do not organize the event, employ performers, represent either side, handle money or insure the gig.`,
     ],
     [
       'Who can agree',
@@ -147,7 +147,31 @@ const content = {
     ],
   ],
 }
+export const termsDownload = 'terms-' + TERMS_VERSION + '.txt'
+export function termsText() {
+  const [heading, ...sections] = content.terms
+  return (
+    [BUSINESS_NAME, heading, 'Effective ' + TERMS_VERSION, ...sections.map(([q, a]) => q + '\n' + a)].join(
+      '\n\n',
+    ) + '\n'
+  )
+}
+export function termsPage(standalone = false) {
+  const [heading, ...sections] = content.terms
+  const base = standalone ? './' : ''
+  const date = new Date(TERMS_VERSION + 'T12:00:00Z').toLocaleDateString('en-US', {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  })
+  return `<section class="narrow prose terms">
+ ${title(heading)}
+ <p class="policy-date">Effective <time datetime="${TERMS_VERSION}">${date}</time></p>
+ <div class="row terms-tools"><a class="secondary" href="${termsDownload}" download>Download a copy (.txt)</a><a class="quiet" href="${base}#privacy">Privacy Policy</a></div>
+ ${sections.map(([q, a]) => `<article><h2>${e(q)}</h2><p>${e(a)}</p></article>`).join('')}
+ <a class="secondary terms-contact" href="${base}#contact">${icon('Mail')}Contact us</a></section>`
+}
 export function info(page, user) {
+  if (page === 'terms') return termsPage()
   if (page === 'contact')
     return `<section class="narrow">${title('Contact')}<p>Need help with a booking, safety or your account? Send a note to the site operator. Leave out passwords, street addresses and bank details.</p>
  <form id="contact" class="panel">${input('email', 'Reply email', 'email', user?.email, 'required maxlength="254"')}${choices('subject', 'Topic', ['Booking', 'Account', 'Report a concern', 'Privacy or deletion', 'Feedback', 'Other'])}${area('body', 'Message', 2000)}${submit('Send message', 'Mail')}</form></section>`
@@ -166,5 +190,5 @@ export function info(page, user) {
   <article><h2>What confirms a gig?</h2><p>Only the recipient of the latest offer can accept it. Both sides then see the same date, venue time, set length, pay and equipment under Gigs. Either side can cancel with a reason. Agree on payment directly.</p></article>
   <div class="row">${link(user ? 'home' : 'signup', user ? 'Open directory' : 'Get started', 'primary')}${link('faq', 'Read FAQ', 'secondary')}</div></section>`
   const [heading, ...entries] = content[page]
-  return `<section class="narrow prose">${title(heading)}${page === 'terms' ? `<p class="policy-date">Effective <time datetime="${TERMS_VERSION}">${new Date(TERMS_VERSION + 'T12:00:00Z').toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</time> · ${link('privacy', 'Privacy Policy')}</p><p>Read these Terms before you agree. You can open this page again from the footer or your account.</p>` : ''}${entries.map(([q, a]) => `<article><h2>${q}</h2><p>${a}</p></article>`).join('')}${link('contact', 'Contact us', 'secondary', 'Mail')}</section>`
+  return `<section class="narrow prose">${title(heading)}${entries.map(([q, a]) => `<article><h2>${q}</h2><p>${a}</p></article>`).join('')}${link('contact', 'Contact us', 'secondary', 'Mail')}</section>`
 }
