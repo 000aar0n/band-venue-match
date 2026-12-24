@@ -1,4 +1,4 @@
-const cacheName = 'live-gigs-' + self.registration.scope + '-d0cc856f890ab5'
+const cacheName = 'live-gigs-' + self.registration.scope + '-f9df609725652c'
 const files = ["./","./amp.svg","./app.js?v=6ede40b38379","./app.webmanifest","./body.woff2?v=9fea608a947e","./case.svg","./display.woff2?v=6e4f2958c3a7","./google-signin.png","./icon-192.png","./icon-512.png","./index.html","./mark.svg","./mic.webp","./styles.css?v=60d7ecd18f65","./terms-2026-12-23.txt","./terms.html"]
 self.addEventListener('install', (e) =>
   e.waitUntil(
@@ -29,7 +29,11 @@ self.addEventListener('fetch', (e) => {
   )
     return
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(async () => (await caches.open(cacheName)).match(e.request)))
+    // The browser's HTTP cache can still contain a previous GitHub Pages release.
+    // Refresh the document online and use this worker's matching copy offline.
+    e.respondWith(
+      fetch(e.request, { cache: 'reload' }).catch(async () => (await caches.open(cacheName)).match(e.request)),
+    )
   } else {
     e.respondWith(caches.open(cacheName).then(async (c) => (await c.match(e.request)) || fetch(e.request)))
   }
