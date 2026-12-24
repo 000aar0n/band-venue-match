@@ -35,11 +35,15 @@ async function versioned(file) {
 const css = (await readFile('src/styles.css', 'utf8'))
   .replace('url(display.woff2)', 'url(' + (await versioned('display.woff2')) + ')')
   .replace('url(body.woff2)', 'url(' + (await versioned('body.woff2')) + ')')
+// Use the masthead and page colors for the browser and installed app as well.
+const theme = css.match(/--sage:\s*(#[a-f0-9]{6});/i)[1]
+const paper = css.match(/--paper:\s*(#[a-f0-9]{6});/i)[1]
 await writeFile(root + 'styles.css', css)
 await versioned('app.js')
 await versioned('styles.css')
 const html = (await readFile('index.html', 'utf8'))
   .replace(/(src|href)="([^"]+)"/g, (attr, key, file) => paths.has(file) ? key + '="' + paths.get(file) + '"' : attr)
+  .replace('__THEME__', theme)
   .replace('__NAME__', BUSINESS_NAME.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
   .replace('__DB__', SUPABASE_URL)
   .replace('__DB__', SUPABASE_URL)
@@ -54,6 +58,7 @@ await writeFile(root + 'terms.html', `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="${theme}">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Terms of Service | ${name}</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
@@ -72,7 +77,7 @@ for (const n of [192, 512]) {
     .png()
     .toBuffer()
   const src = 'icon-' + n + '.png'
-  await sharp({ create: { width: n, height: n, channels: 3, background: '#f8f6ef' } })
+  await sharp({ create: { width: n, height: n, channels: 3, background: theme } })
     .composite([{ input: mark }])
     .png()
     .toFile(root + src)
@@ -87,8 +92,8 @@ await writeFile(
       start_url: './',
       scope: './',
       display: 'standalone',
-      background_color: '#f8f6ef',
-      theme_color: '#f8f6ef',
+      background_color: paper,
+      theme_color: theme,
       icons,
     },
     null,

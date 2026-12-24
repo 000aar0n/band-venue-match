@@ -195,6 +195,25 @@ export function hero() {
  <p>Tell us about your band or your room. See who fits and when they’re free.</p>
  <div class="start-actions">${link('signup/band', 'I’m in a band', 'primary', 'Guitar')}${link('signup/venue', 'I run a venue', 'secondary', 'Building2')}</div>
  </div>
- <img class="mic" src="mic.webp" width="1728" height="910" alt="" fetchpriority="high">
+ <div class="mic" aria-hidden="true">
+ <img src="mic.webp" width="1729" height="910" alt="" fetchpriority="high">
+ <svg class="jack" viewBox="0 0 208 54" focusable="false">
+   <defs>
+     <filter id="poster-ink" color-interpolation-filters="sRGB">
+       <feColorMatrix type="matrix" values="
+         .32 1.27 -.57 0 -.035
+         .68  .11  .13 0  .039
+         .38  .61 -.10 0  .006
+         0    0    0   1  0"/>
+     </filter>
+   </defs>
+   <g fill="currentColor">
+     <path d="M0 19h28V13h9v-4h10V6h62v5h9v32h-9v5H47v-3H37v-4h-9v-6H0z"/>
+     <path d="M112 20h65l8 4 11-5 10 6v4l-10 6-11-5-8 4h-65z" fill="var(--paper)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+     <path d="M168 19h7v16h-7z"/>
+     <path d="M38 13v28m10-30v32m49-32v32m9-30v28M54 14h36m-36 6h36" fill="none" stroke="var(--sage)" stroke-width="3"/>
+   </g>
+ </svg>
+ </div>
  </div></section>`
 }
