@@ -103,9 +103,10 @@ await writeFile(
 const files = (await readdir(root)).filter(
   (f) => !['sw.js', 'cities.json', '.nojekyll'].includes(f) && (!f.endsWith('.txt') || f === termsDownload),
 )
-const hash = createHash('sha256')
+const worker = await readFile('src/sw.js', 'utf8')
+const hash = createHash('sha256').update(worker)
 for (const f of files) hash.update(await readFile(root + f))
-const sw = (await readFile('src/sw.js', 'utf8'))
+const sw = worker
   .replace('ASSETS', JSON.stringify(['./', ...files.map((f) => './' + (paths.get(f) || f))]))
   .replace('VERSION', hash.digest('hex').slice(0, 14))
 await writeFile(root + 'sw.js', sw)
