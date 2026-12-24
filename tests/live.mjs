@@ -6,20 +6,38 @@ import { TERMS_VERSION, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config
 import assert from 'node:assert/strict'
 const url = process.env.TEST_URL,
   dir = process.env.QA_DIR
-if (!url || !dir) throw Error('Set TEST_URL and QA_DIR outside the checkout.')
+if (!url?.endsWith('/') || !dir) throw Error('Set TEST_URL and QA_DIR outside the checkout.')
 const stage = process.argv[2]
-await mkdir(dir, { recursive: true })
+const stages = [
+  'layout',
+  'create',
+  'signin',
+  'consent',
+  'profiles',
+  'saved',
+  'dates',
+  'booking',
+  'extras',
+  'direct',
+  'recovery',
+  'shortcuts',
+  'cleanup',
+]
+if (!stages.includes(stage)) throw Error('Choose a test stage from ' + stages.join(', '))
+await mkdir(dir, { recursive: true, mode: 0o700 })
 const file = dir + '/logins.json'
 let accounts
 try {
-  accounts = JSON.parse(await readFile(file, 'utf8'))
-} catch {
+  if (stage !== 'layout') accounts = JSON.parse(await readFile(file, 'utf8'))
+  if (stage === 'create') throw Error('Use a new QA directory for each test run.')
+} catch (err) {
+  if (stage !== 'create' || err.code !== 'ENOENT') throw err
   accounts = ['band', 'venue'].map((kind) => ({
     email: 'qa-' + kind + '-' + randomBytes(6).toString('hex') + '@example.com',
     password: 'X3!' + randomBytes(19).toString('hex'),
     kind,
   }))
-  await writeFile(file, JSON.stringify(accounts), { mode: 0o600 })
+  await writeFile(file, JSON.stringify(accounts), { mode: 0o600, flag: 'wx' })
 }
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
@@ -87,9 +105,21 @@ async function auth(p, a, create = false) {
   if (create) {
     await p.waitForURL('**/#backup', { timeout: 26000 })
     a.recovery = await p.locator('#one-time').textContent()
-    assert(a.recovery.length === 39)
+    assert(/^([A-F0-9]{4}-){7}[A-F0-9]{4}$/.test(a.recovery))
+    assert(
+      await p.evaluate(() => {
+        const code = document.querySelector('#one-time').textContent.toLowerCase().replaceAll('-', '')
+        const saved = JSON.stringify([localStorage, sessionStorage, location.href])
+          .toLowerCase()
+          .replaceAll('-', '')
+        return !saved.includes(code)
+      }),
+      'Recovery code should never be stored by the browser app',
+    )
     await writeFile(file, JSON.stringify(accounts), { mode: 0o600 })
     await click(p, 'Continue to profile')
+    await expect(p.locator('#edit')).toContainText('Tell us about your ' + a.kind)
+    await expect(p.locator('#one-time')).toHaveCount(0)
   }
   await p.waitForURL(/#(home|edit)$/, { timeout: 22000 })
   console.log(a.kind, create ? 'signed up' : 'logged in')
@@ -102,9 +132,15 @@ async function db(a) {
   if (error) throw error
   const p = await client.from('profiles').select().eq('id', data.user.id).single()
   if (!p.data?.test_only) throw Error('Admin must isolate the test accounts before testing.')
+  assert.equal(p.data.kind, a.kind)
+  if (stage === 'signin') assert.equal(p.data.published, false)
   const first = await client.rpc('terms_receipt')
   assert.ifError(first.error)
   assert(first.data)
+  const status = await client.rpc('account_status')
+  assert.ifError(status.error)
+  assert.equal(status.data.needs_code, false)
+  assert.equal(Date.parse(status.data.accepted_at), Date.parse(first.data))
   const stale = await client.rpc('accept_terms', { terms_version: 'outdated', account_kind: a.kind })
   assert(stale.error)
   const retry = await client.rpc('accept_terms', { terms_version: TERMS_VERSION, account_kind: a.kind })
@@ -212,17 +248,19 @@ async function run() {
       await p.locator('main h1,main h2').first().waitFor()
       await shot(p, routeName)
     }
-    const sw = await p.evaluate(async () =>
-      Promise.race([
-        navigator.serviceWorker.ready.then((r) => r.active?.state),
-        new Promise((r) => setTimeout(() => r('not active'), 6000)),
-      ]),
+    await p.waitForFunction(
+      async () => (await navigator.serviceWorker.ready).active?.state === 'activated',
+      null,
+      { timeout: 18000 },
     )
-    console.log('service worker', sw)
-    assert.equal(sw, 'activated')
+    console.log('service worker activated')
     const session = await p.context().newCDPSession(p)
     const { installabilityErrors } = await session.send('Page.getInstallabilityErrors')
     console.log('Installability errors', installabilityErrors)
+    assert.deepEqual(
+      installabilityErrors.filter((e) => !e.errorId.includes('incognito')),
+      [],
+    )
     return
   }
   const b = await page(390),
@@ -234,6 +272,50 @@ async function run() {
   }
   const band = await db(accounts[0]),
     venue = await db(accounts[1])
+  if (stage === 'cleanup') {
+    const { data: profile } = await venue.client.from('profiles').select().eq('id', venue.id).single()
+    if (profile.photos.length) {
+      const { error } = await venue.client.storage.from('rooms').remove(profile.photos)
+      assert(!error)
+    }
+    for (const a of [band, venue]) {
+      const { error } = await a.client
+        .from('profiles')
+        .update({ published: false, photos: [] })
+        .eq('id', a.id)
+      assert(!error)
+      await a.client.auth.signOut()
+    }
+    return
+  }
+  if (stage === 'signin') {
+    await route(b, 'login')
+    await fill(b, 'email', accounts[0].email)
+    await fill(b, 'password', randomBytes(12).toString('hex'))
+    await b.locator('#auth button[type=submit]').click()
+    await see(b, 'email and password didn’t match')
+    await expect(b.locator('#auth button[type=submit]')).toBeEnabled()
+    await auth(b, accounts[0])
+    await b.reload()
+    await expect(b.locator('#edit')).toContainText('Tell us about your band')
+    await route(b, 'account')
+    await click(b, 'Log out')
+    await b.waitForURL('**/#home')
+    await route(b, 'edit')
+    await b.waitForURL('**/#login')
+    await expect(b.locator('#auth')).toBeVisible()
+    await route(v, 'signup/venue')
+    await fill(v, 'email', accounts[1].email)
+    await fill(v, 'password', randomBytes(12).toString('hex'))
+    await field(v, 'agree').check()
+    await v.locator('#auth button[type=submit]').click()
+    await see(v, 'Could not create this account')
+    await auth(v, accounts[1])
+    await v.reload()
+    await expect(v.locator('#edit')).toContainText('Tell us about your venue')
+    console.log('Private roles, incorrect password, retry, reload, logout protection and duplicate signup OK')
+    return
+  }
   if (stage === 'recovery') {
     const a = accounts[0],
       code = a.recovery
@@ -604,22 +686,6 @@ async function run() {
     console.log('overlap prevented')
     return
   }
-  if (stage === 'cleanup') {
-    const { data: profile } = await venue.client.from('profiles').select().eq('id', venue.id).single()
-    if (profile.photos.length) {
-      const { error } = await venue.client.storage.from('rooms').remove(profile.photos)
-      assert(!error)
-    }
-    for (const a of [band, venue]) {
-      const { error } = await a.client
-        .from('profiles')
-        .update({ published: false, photos: [] })
-        .eq('id', a.id)
-      assert(!error)
-      await a.client.auth.signOut()
-    }
-    return
-  }
   if (stage === 'extras') {
     await route(v, 'matches')
     await click(v, 'Send booking request')
@@ -679,9 +745,7 @@ try {
   console.log('PASS', stage)
 } catch (err) {
   console.error(err.message, errors)
-  for (const p of active)
-    if (!p.url().includes('#backup'))
-      console.log(new URL(p.url()).hash, (await p.locator('body').innerText()).slice(-480))
+  for (const p of active) console.log('Failed stage', stage, new URL(p.url()).hash.split('/')[0])
   process.exitCode = 1
 } finally {
   await browser.close()

@@ -1,13 +1,15 @@
 // Browser integration test. All Supabase requests are intercepted in this isolated context.
 // This checks our redirect, PKCE, consent and routing. It never contacts a Google account.
 import { chromium, expect } from '@playwright/test'
+import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { SUPABASE_URL, TERMS_VERSION } from '../config.js'
 import { randomUUID } from 'node:crypto'
 const url = process.env.TEST_URL
 if (!url || !url.endsWith('/')) throw Error('Set TEST_URL ending in /')
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+  executablePath:
+    process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   headless: true,
   proxy: process.env.HTTPS_PROXY
     ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' }
@@ -68,7 +70,7 @@ try {
       })
     }
     if (path === '/auth/v1/user') return data(user)
-    if (path === '/rest/v1/rpc/terms_receipt') return data(receipt)
+    if (path === '/rest/v1/rpc/account_status') return data({ accepted_at: receipt, needs_code: false })
     if (path === '/rest/v1/rpc/accept_terms') {
       const body = req.postDataJSON()
       if (body.terms_version !== TERMS_VERSION || body.account_kind !== 'venue') return route.abort()

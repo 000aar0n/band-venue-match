@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
       !['band', 'venue'].includes(kind) ||
       typeof password !== 'string' ||
       password.length < 10 ||
-      password.length > 72
+      new TextEncoder().encode(password).length > 72
     )
       return reply(400, 'Check your email, password and account type.')
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {

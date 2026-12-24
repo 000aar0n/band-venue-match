@@ -48,6 +48,7 @@ The current instance is provisioned. To reproduce it on a new blank project, app
 8. [Private saves, date selection and removal on block](supabase/saved_profiles.sql)
 9. [Terms receipts, acceptance checks and Google account onboarding](supabase/terms_and_google.sql)
 10. [Email signup receipt timing](supabase/email_receipt.sql)
+11. [Private signup status for resuming interrupted setup](supabase/account_status.sql)
 
 Deploy [register](supabase/functions/register/index.ts) and [recover](supabase/functions/recover/index.ts) as `register` and `recover` with JWT verification enabled for both. Set the new URL, publishable key and legacy public anon JWT in config.js. Rebuild the static output. The anonymous JWT authenticates the public gateway call. It does not grant admin rights.
 
@@ -81,4 +82,6 @@ The build generates `terms.html` and a dated text download from the same source 
 
 ## Automated checks
 
-`npm test` runs unit and static build checks. [Live browser tests](tests/live.mjs) use two independent Chromium contexts and real Supabase accounts. They write to the target database. Run only with a dedicated QA directory outside the repository. Set `TEST_URL` to your site URL ending in /, `QA_DIR` to the private directory and `CHROMIUM_PATH` if needed. Use `node tests/live.mjs layout` for public discovery and the PWA and `node tests/live.mjs create` for two temporary accounts. Before completing profiles, mark only those two new IDs as test_only using the dashboard. Run stages `consent`, `profiles`, `saved`, `dates`, `booking`, `extras`, `direct`, `recovery`, `shortcuts`, then `cleanup` in order. Remove the temporary test Auth users through the dashboard after cleanup. Do not commit the QA directory.
+`npm test` runs unit and static build checks. Run `npm run check` before publishing to rebuild and run those checks plus the [signup](tests/signup.mjs) and [simulated Google](tests/google.mjs) browser suites. They start a local server and intercept backend calls, so they create no real accounts. They use system Chromium on Linux, `CHROMIUM_PATH` if set, or the browser installed with `npx playwright install chromium`. The signup suite covers both roles, mobile and desktop, input checks, terms, duplicate submissions, service errors, resuming after interrupted sign-in, profile loading and recovery codes.
+
+[Live browser tests](tests/live.mjs) use two independent Chromium contexts and real Supabase accounts. They write to the target database. Run only with a dedicated QA directory outside the repository. Set `TEST_URL` to your site URL ending in /, `QA_DIR` to the private directory and `CHROMIUM_PATH` if needed. Use `node tests/live.mjs layout` for public discovery and the PWA and `node tests/live.mjs create` for two temporary accounts. Before completing profiles, mark only those two new IDs as test_only using the dashboard. Run stages `signin`, `consent`, `profiles`, `saved`, `dates`, `booking`, `extras`, `direct`, `recovery`, `shortcuts`, then `cleanup` in order. Remove the temporary test Auth users through the dashboard after cleanup. Do not commit the QA directory.

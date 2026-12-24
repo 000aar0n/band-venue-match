@@ -46,6 +46,8 @@ let user,
   currentPage,
   threadText,
   recoveryCode,
+  needsCode = false,
+  accountError,
   refreshing = 0,
   lastCheck = 0,
   agreementTime,
@@ -88,7 +90,7 @@ function dialog(t, inner) {
 }
 function passwordControl(label, creating = false) {
   return `<div class="password-field">
-  ${input('password', label, 'password', '', creating ? 'required minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"' : 'required autocomplete="current-password"')}
+  ${input('password', label, 'password', '', creating ? 'required minlength="10" autocomplete="new-password" placeholder="At least 10 characters"' : 'required autocomplete="current-password"')}
   <button type="button" class="quiet" data-do="reveal" aria-label="Show password">Show</button></div>`
 }
 function roles(role) {
@@ -138,6 +140,10 @@ function recoveryForm() {
  ${submit('Reset password')}${link('login', 'Back to login')}${link('contact', 'Account help')}</form></section>`
 }
 function backupPage() {
+  if (!recoveryCode)
+    return `<section class="narrow auth">${title('Finish account setup')}
+  <div class="panel"><p>You’re signed in. We couldn’t load your recovery code. Generate one now so you can reset your password later.</p>
+  ${btn('rotate', 'Generate recovery code', 'primary')} ${btn('logout', 'Log out', 'secondary')}</div></section>`
   const dest = me.published ? 'home' : 'edit'
   return `<section class="narrow auth">${title('Save your recovery code')}
  <div class="panel"><p>If you forget your password, this code gets you back in. Write it down or copy it to a safe place.</p>
@@ -147,9 +153,43 @@ function backupPage() {
  ${link(dest, me.published ? 'Continue to directory' : 'Continue to profile', 'primary')}</div></section>`
 }
 async function newCode() {
+  const owner = user.id
   const code = await api.rotateCode()
+  if (user?.id !== owner) return
   recoveryCode = code.match(/.{4}/g).join('-').toUpperCase()
+  needsCode = false
   go('backup')
+}
+
+async function loadAccount() {
+  const [profile, status] = await Promise.all([api.profile(user.id), api.accountStatus()])
+  if (!profile && status.accepted_at) throw Error('Your profile couldn’t load. Try again to continue.')
+  me = profile
+  agreementTime = status.accepted_at
+  needsCode = status.needs_code
+}
+
+async function finishSetup() {
+  if (needsCode) {
+    try {
+      await newCode()
+    } catch {
+      if (user && needsCode) go('backup')
+    }
+  } else go(me.published ? 'home' : 'edit')
+}
+
+function connectionProblem(err) {
+  window.addEventListener('online', () => location.reload(), { once: true })
+  main.innerHTML =
+    '<section class="narrow">' +
+    empty(
+      'CircleAlert',
+      user ? 'You’re signed in' : 'Connection problem',
+      user ? 'Your profile couldn’t load. Try again to continue.' : friendlyError(err),
+      btn('reconnect', 'Try again', 'primary') + btn('logout', 'Log out', 'secondary'),
+    ) +
+    '</section>'
 }
 const isSaved = (id) => saved.some((s) => s.target_id === id)
 function updateReplies(rows) {
@@ -390,13 +430,14 @@ async function account() {
    google
      ? '<p>You sign in with Google. Use your Google account to manage sign-in and recovery.</p>'
      : `
- <details class="panel"><summary>Change password</summary><form id="password">${input('password', 'New password', 'password', '', 'required minlength="10" maxlength="72" autocomplete="new-password"')}${submit('Update password')}</form></details>
+ <details class="panel"><summary>Change password</summary><form id="password">${input('password', 'New password', 'password', '', 'required minlength="10" autocomplete="new-password"')}${submit('Update password')}</form></details>
  <details class="panel"><summary>Recovery code</summary><p>Create a new code if you lost yours. This replaces your previous code immediately.</p>${btn('rotate', 'Generate new code', 'secondary')}</details>`
  }
  ${blocked.length ? `<article class="panel"><h3>Blocked profiles</h3>${blocked.map((b, i) => btn('unblock', 'Unblock ' + (b.profile_name || 'profile ' + b.target_id.slice(0, 6)), 'secondary', 'Ban', b.target_id)).join('')}</article>` : ''}
  ${link('contact', 'Account help', 'quiet', 'Mail')}</section>`
 }
 async function render(quiet = false) {
+  if (accountError) return connectionProblem(accountError)
   let [page, id, ref] = route()
   page = page || 'home'
   if (
@@ -425,7 +466,7 @@ async function render(quiet = false) {
     return go('agreement')
   if (user && agreementTime && me && page === 'agreement') return go(me.published ? 'home' : 'edit')
   if (page !== 'backup') recoveryCode = null
-  if (page === 'backup' && user && !recoveryCode) return go('account')
+  if (page === 'backup' && user && !recoveryCode && !needsCode) return go('account')
   if (user && ['login', 'signup', 'recover'].includes(page)) return go(me.published ? 'home' : 'edit')
   ++inboxUpdate
   const token = ++seq
@@ -716,6 +757,8 @@ async function doAction(a, value) {
         history.replaceState(null, '', location.pathname)
         return location.reload()
       }
+      recoveryCode = null
+      needsCode = false
       agreementTime = null
       googleRole = null
       stop?.()
@@ -797,7 +840,7 @@ document.addEventListener('submit', async (ev) => {
     id = f.dataset.id
   const button = f.querySelector('button[type=submit]'),
     error = f.querySelector('.error:not(.field-help)')
-  if (!button || button.disabled) return
+  if (!button || button.disabled || (signingIn && ['auth', 'recover'].includes(f.id))) return
   button.disabled = true
   const original = button.innerHTML
   if (f.id === 'edit') button.textContent = 'Saving…'
@@ -812,7 +855,7 @@ document.addEventListener('submit', async (ev) => {
         if (!me || !agreementTime) throw Error('Could not complete your account. Try again.')
         googleRole = null
         subscribe()
-        go(me.published ? 'home' : 'edit')
+        await finishSetup()
         break
       }
       case 'auth':
@@ -820,15 +863,26 @@ document.addEventListener('submit', async (ev) => {
         signingIn = true
         try {
           const resetting = f.id === 'recover'
-          if (resetting) await api.recover(data.email.trim(), data.code, data.password)
-          const signed = await api.authenticate(
-            data.email.trim(),
-            data.password,
-            data.kind,
-            data.agree === 'on',
-          )
-          user = signed
-          ;[me, agreementTime] = await Promise.all([api.profile(signed.id), api.receipt()])
+          const email = data.email.trim()
+          if (resetting) await api.recover(email, data.code, data.password)
+          else if (data.kind) await api.register(email, data.password, data.kind, data.agree === 'on')
+          try {
+            user = await api.authenticate(email, data.password)
+          } catch (err) {
+            if (!resetting && !data.kind) throw err
+            loginNotice = resetting
+              ? 'Your password was changed. Log in with the new password.'
+              : 'Your account was created. Log in to finish setup.'
+            go('login')
+            break
+          }
+          try {
+            await loadAccount()
+          } catch (err) {
+            accountError = err
+            connectionProblem(err)
+            break
+          }
           if (!me || !agreementTime) {
             googleRole = data.kind
             go('agreement')
@@ -837,16 +891,8 @@ document.addEventListener('submit', async (ev) => {
           subscribe()
           filters = {}
           origin = null
-          if (data.kind || resetting) {
-            if (resetting) toast('Password updated.')
-            try {
-              await newCode()
-              break
-            } catch {
-              toast('Generate a recovery code in Account.')
-            }
-          }
-          go(me.published ? 'home' : 'edit')
+          if (resetting) toast('Password updated.')
+          await finishSetup()
         } finally {
           signingIn = false
         }
@@ -928,8 +974,12 @@ async function start() {
     const returned = await api.googleReturn()
     user = await api.session()
     if (user) {
-      ;[me, agreementTime] = await Promise.all([api.profile(user.id), api.receipt()])
-      if (me && agreementTime) subscribe()
+      await loadAccount()
+      if (me && agreementTime) {
+        subscribe()
+        if (needsCode && ['signup', 'login', 'recover', 'edit', 'backup', 'home', ''].includes(route()[0]))
+          await finishSetup()
+      }
       if (returned) {
         googleRole = returned.role
         const dest = me && agreementTime ? (me.published ? 'home' : 'edit') : 'agreement'
@@ -945,16 +995,7 @@ async function start() {
     })
     await render()
   } catch (err) {
-    window.addEventListener('online', () => location.reload(), { once: true })
-    main.innerHTML =
-      '<section class="narrow">' +
-      empty(
-        'CircleAlert',
-        'Connection problem',
-        friendlyError(err),
-        btn('reconnect', 'Try again', 'primary') + btn('logout', 'Log out', 'secondary'),
-      ) +
-      '</section>'
+    connectionProblem(err)
   }
 }
 start()

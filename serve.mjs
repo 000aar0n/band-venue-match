@@ -13,7 +13,7 @@ const types = {
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
 }
-createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   const file = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html'
   if (!/^[\w.-]+$/.test(file)) {
     res.writeHead(404).end()
@@ -25,4 +25,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end()
   }
-}).listen(Number(process.env.PORT || 3000), '0.0.0.0')
+}).listen(Number(process.env.PORT || 3000), process.env.HOST || '0.0.0.0')

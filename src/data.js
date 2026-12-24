@@ -18,7 +18,7 @@ export async function googleEnabled() {
     return false
   }
 }
-export const receipt = () => result(db.rpc('terms_receipt'))
+export const accountStatus = () => result(db.rpc('account_status'))
 export const acceptTerms = (kind) =>
   result(db.rpc('accept_terms', { terms_version: TERMS_VERSION, account_kind: kind }))
 async function result(op) {
@@ -34,9 +34,12 @@ async function list(query) {
     if (part.length < 500) return rows
   }
 }
-async function accountAction(action, data) {
-  if (new TextEncoder().encode(data.password).length > 72)
+function checkPassword(value) {
+  if (new TextEncoder().encode(value).length > 72)
     throw Error('Use a shorter password. The maximum is 72 bytes.')
+}
+async function accountAction(action, data) {
+  checkPassword(data.password)
   const r = await fetch(SUPABASE_URL + '/functions/v1/' + action, {
     method: 'POST',
     headers: {
@@ -46,16 +49,23 @@ async function accountAction(action, data) {
     },
     body: JSON.stringify(data),
   })
-  if (!r.ok) throw new Error((await r.json()).message || 'Service unavailable. Try again.')
+  if (!r.ok) {
+    const body = await r.json().catch(() => null)
+    throw new Error(body?.message || 'This service is temporarily unavailable. Try again.')
+  }
 }
 export const recover = (email, code, password) => accountAction('recover', { email, code, password })
 export const rotateCode = () => result(db.rpc('rotate_recovery_code'))
-export async function authenticate(email, password, kind, agree = false) {
-  if (kind) await accountAction('register', { email, password, kind, agree, terms_version: TERMS_VERSION })
+export const register = (email, password, kind, agree) =>
+  accountAction('register', { email, password, kind, agree, terms_version: TERMS_VERSION })
+export async function authenticate(email, password) {
   return (await result(db.auth.signInWithPassword({ email, password }))).user
 }
 export const logout = () => result(db.auth.signOut({ scope: 'local' }))
-export const password = (value) => result(db.auth.updateUser({ password: value }))
+export const password = (value) => {
+  checkPassword(value)
+  return result(db.auth.updateUser({ password: value }))
+}
 export const session = async () => (await result(db.auth.getSession())).session?.user
 export const watchSession = (fn) =>
   db.auth.onAuthStateChange((event, session) => {
