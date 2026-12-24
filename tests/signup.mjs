@@ -213,8 +213,17 @@ try {
     await expect(p.locator('#edit')).toBeVisible()
     await expect(p.locator('#one-time')).toHaveCount(0)
     assert.equal(state.codes, 1)
+    await p.goto(url + '#account')
+    await p.getByRole('button', { name: 'Log out' }).click()
+    await expect(p).toHaveURL(/#home$/)
+    await expect(p.locator('#results')).toBeVisible()
+    await p.goto(url + '#edit')
+    await expect(p).toHaveURL(/#login$/)
+    await expect(p.locator('#auth')).toBeVisible()
     await done()
-    console.log('PASS validation, terms, double submit, private ' + kind + ' profile, reload at ' + width)
+    console.log(
+      'PASS validation, terms, double submit, private ' + kind + ' profile, reload and logout at ' + width,
+    )
   }
 } finally {
   await browser.close()

@@ -53,7 +53,7 @@ let user,
   agreementTime,
   googleRole,
   loginNotice = '',
-  signingIn = false
+  changingSession = false
 const route = () => location.hash.slice(1).split('/')
 const findMatch = (id) => items.find((m) => m.other === id)
 const findOffer = (id) => items.find((m) => m.requests.some((r) => r.id === id))
@@ -752,25 +752,17 @@ async function doAction(a, value) {
       }
       break
     case 'logout':
-      await api.logout()
-      if (!me) {
-        history.replaceState(null, '', location.pathname)
+      // A local sign-out can notify the session listener before the request resolves.
+      // Return to the public directory and clear all in-memory account state together.
+      changingSession = true
+      try {
+        await api.logout()
+        history.replaceState(null, '', location.pathname + '#home')
         return location.reload()
+      } catch (error) {
+        changingSession = false
+        throw error
       }
-      recoveryCode = null
-      needsCode = false
-      agreementTime = null
-      googleRole = null
-      stop?.()
-      user = me = null
-      items = []
-      saved = []
-      sortBy = ''
-      profiles = []
-      filters = {}
-      origin = null
-      go('home')
-      break
     case 'pitch':
     case 'match':
     case 'pass':
@@ -840,7 +832,7 @@ document.addEventListener('submit', async (ev) => {
     id = f.dataset.id
   const button = f.querySelector('button[type=submit]'),
     error = f.querySelector('.error:not(.field-help)')
-  if (!button || button.disabled || (signingIn && ['auth', 'recover'].includes(f.id))) return
+  if (!button || button.disabled || (changingSession && ['auth', 'recover'].includes(f.id))) return
   button.disabled = true
   const original = button.innerHTML
   if (f.id === 'edit') button.textContent = 'Saving…'
@@ -860,7 +852,7 @@ document.addEventListener('submit', async (ev) => {
       }
       case 'auth':
       case 'recover': {
-        signingIn = true
+        changingSession = true
         try {
           const resetting = f.id === 'recover'
           const email = data.email.trim()
@@ -894,7 +886,7 @@ document.addEventListener('submit', async (ev) => {
           if (resetting) toast('Password updated.')
           await finishSetup()
         } finally {
-          signingIn = false
+          changingSession = false
         }
         break
       }
@@ -991,7 +983,7 @@ async function start() {
     }
     window.addEventListener('hashchange', () => render())
     api.watchSession((account) => {
-      if (!signingIn && account?.id !== user?.id) location.reload()
+      if (!changingSession && account?.id !== user?.id) location.reload()
     })
     await render()
   } catch (err) {
