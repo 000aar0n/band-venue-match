@@ -1,6 +1,6 @@
 {
-  "name": "Band Venue Match",
-  "short_name": "Band Venue Match",
+  "name": "On the Bill",
+  "short_name": "On the Bill",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
