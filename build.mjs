@@ -11,6 +11,7 @@ await cp('assets', root, { recursive: true })
 for (const [file, out] of Object.entries({
   'node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2': 'body.woff2',
   'node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2': 'display.woff2',
+  'node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-italic.woff2': 'poster.woff2',
   'node_modules/@fontsource-variable/dm-sans/LICENSE': 'dm-sans-license.txt',
   'node_modules/@fontsource-variable/newsreader/LICENSE': 'newsreader-license.txt',
   'node_modules/lucide/LICENSE': 'lucide-license.txt',
@@ -34,6 +35,7 @@ async function versioned(file) {
 }
 const css = (await readFile('src/styles.css', 'utf8'))
   .replace('url(display.woff2)', 'url(' + (await versioned('display.woff2')) + ')')
+  .replace('url(poster.woff2)', 'url(' + (await versioned('poster.woff2')) + ')')
   .replace('url(body.woff2)', 'url(' + (await versioned('body.woff2')) + ')')
 // Use the masthead and page colors for the browser and installed app as well.
 const theme = css.match(/--sage:\s*(#[a-f0-9]{6});/i)[1]

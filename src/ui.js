@@ -46,6 +46,7 @@ import {
   Mail,
   Heart,
   Bookmark,
+  ArrowRight,
 } from 'lucide'
 import { BUSINESS_NAME } from '../config.js'
 const icons = {
@@ -96,6 +97,7 @@ const icons = {
   Mail,
   Heart,
   Bookmark,
+  ArrowRight,
 }
 export const e = (v) =>
   String(v ?? '').replace(
@@ -188,14 +190,34 @@ export const termsLink = '<a href="terms.html" target="_blank" rel="noopener">Te
 export function footer() {
   return `<div class="wrap foot">${logo}<nav aria-label="Info">${termsLink}${['Privacy', 'Safety', 'FAQ', 'Contact'].map((t) => link(t.toLowerCase(), t)).join('')}</nav></div>`
 }
+export function directoryInvite(kind) {
+  const venue = kind === 'venue'
+  const heading = venue ? 'Got a night to fill?' : 'Looking for your next gig?'
+  const detail = venue
+    ? 'No venues listed yet. Share your open dates so bands can pitch you.'
+    : 'No bands listed yet. Share your music and dates so venues can book you.'
+  return `<div class="empty open-call">
+  <img src="${venue ? 'case' : 'amp'}.svg" width="144" height="104" alt="">
+  <div><h3>${heading}</h3><p>${detail}</p></div>
+  <a href="#signup/${venue ? 'venue' : 'band'}" class="listing-link">${venue ? 'List your venue' : 'Add your band'}${icon('ArrowRight')}</a>
+ </div>`
+}
 export function hero() {
   return `<section class="hero"><div class="wrap stage">
  <div class="intro">
- <h1>Find a venue.<br>Book a band.</h1>
- <p>Tell us about your band or your room. See who fits and when they’re free.</p>
+ <h1>Less chasing.<br><em>More gigs.<svg aria-hidden="true" viewBox="0 0 360 19" preserveAspectRatio="none">
+   <path d="M2 13Q61 3 137 3C202 1 273 2 324 7L357 12Q327 10 313 11C211 6 107 7 19 16L7 17L13 15L1 16Z"/>
+   <path d="M34 18C80 11 167 9 218 10C150 11 104 13 34 18Z"/>
+ </svg></em></h1>
+ <p>Find a band or venue that fits your sound, budget and dates. Book the gig directly.</p>
  <div class="start-actions">${link('signup/band', 'I’m in a band', 'primary', 'Guitar')}${link('signup/venue', 'I run a venue', 'secondary', 'Building2')}</div>
  </div>
  <div class="mic" aria-hidden="true">
+ <svg class="sound-marks" viewBox="0 0 90 80" fill="currentColor" focusable="false">
+   <path d="M66 35C61 27 53 8 54 5Q59 1 64 3C63 9 68 23 70 34Z"/>
+   <path d="M47 48C36 41 17 26 14 19L22 13C29 23 41 35 51 44Z"/>
+   <path d="M38 68C25 68 8 67 2 63L5 55C14 60 30 61 40 64Z"/>
+ </svg>
  <img src="mic.webp" width="1729" height="910" alt="" fetchpriority="high">
  <svg class="jack" viewBox="0 0 208 54" focusable="false">
    <defs>

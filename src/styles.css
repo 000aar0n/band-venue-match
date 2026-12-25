@@ -10,6 +10,13 @@
   font-weight: 200 800;
   font-display: swap;
 }
+@font-face {
+  font-family: Newsreader;
+  src: url(poster.woff2) format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
 :root {
   color-scheme: light;
   accent-color: var(--link);
@@ -381,23 +388,42 @@ nav .active {
 .intro {
   position: relative;
   z-index: 1;
-  padding: clamp(38px, 5vw, 76px) 0 clamp(33px, 4vw, 64px);
+  padding-block: clamp(35px, 4.1vw, 63px);
   width: 58%;
 }
 .hero h1 {
-  font-family: var(--serif);
-  letter-spacing: -0.036em;
-  font-size: clamp(2.3rem, 6.55vw, 6.35rem);
-  line-height: 0.96;
-  font-weight: 560;
+  width: max-content;
+  letter-spacing: -0.04em;
+  word-spacing: 0.045em;
+  font-size: min(6.55vw, 6.4rem);
+  line-height: 0.94;
+  font-weight: 565;
+}
+.hero h1 em {
+  display: inline-block;
+  position: relative;
+  color: var(--link);
+  font-weight: 565;
+  font-size: 1.1em;
+  letter-spacing: -0.05em;
+}
+.hero h1 em svg {
+  position: absolute;
+  bottom: -0.23em;
+  left: -1%;
+  width: 105%;
+  height: 0.18em;
+  fill: var(--accent);
+  transform: rotate(-2deg);
 }
 .intro p {
-  margin-top: 17px;
+  margin-top: clamp(27px, 2.98vw, 46px);
   font-size: clamp(1rem, 1.35vw, 1.21rem);
-  line-height: 1.48;
+  line-height: 1.46;
   color: var(--body);
-  max-width: min(94%, 24.25em);
+  max-width: min(96%, 22em);
   letter-spacing: -0.016em;
+  text-wrap: pretty;
 }
 .mic {
   display: block;
@@ -406,9 +432,17 @@ nav .active {
   bottom: 0;
   right: calc((100% - 100vw) / 2);
   height: 92%;
+  max-height: min(28.5vw, 440px);
   aspect-ratio: 1729 / 910;
   width: auto;
   pointer-events: none;
+}
+.sound-marks {
+  position: absolute;
+  left: 15%;
+  top: -4.5%;
+  width: 8.8%;
+  color: var(--link);
 }
 .mic img {
   display: block;
@@ -428,7 +462,7 @@ nav .active {
 }
 @media (min-width: 1280px) {
   .mic {
-    right: max(-6.5%, (100% - 100vw) / 2 + 9.25vw);
+    right: max(-6.5%, (100% - 100vw) / 2 + 8.2vw);
   }
 }
 @media (min-width: 621px) and (max-width: 960px) {
@@ -441,44 +475,36 @@ nav .active {
     right: -8%;
   }
   .hero h1 {
-    font-size: 7.2vw;
+    font-size: 7.3vw;
   }
   .intro p {
-    max-width: 95%;
-    margin-top: 12px;
+    max-width: 96%;
+    margin-top: clamp(23px, 3.1vw, 30px);
   }
 }
 @media (max-width: 620px) {
-  .stage {
-    min-height: 235px;
-  }
   .intro {
     width: 64%;
-    padding-top: 38px;
-    padding-bottom: 33px;
+    padding-block: 34px 27px;
   }
   .hero h1 {
-    font-size: 9.7vw;
-    line-height: 1;
+    font-size: min(11.6vw, 3.75rem);
+    line-height: 0.97;
   }
   .intro p {
-    font-size: 1rem;
-    margin-top: 12px;
-    max-width: 91%;
+    margin-top: 25px;
+    max-width: 89%;
     line-height: 1.38;
   }
   .mic {
-    width: 94%;
+    width: 117%;
     height: auto;
-    right: -39%;
+    right: -57%;
   }
-}
-@media (max-width: 365px) {
-  .intro p {
-    max-width: 96%;
-  }
-  .mic {
-    right: -42%;
+  .sound-marks {
+    top: -7%;
+    left: 27.5%;
+    transform: rotate(55deg);
   }
 }
 /* Directory */
@@ -749,6 +775,45 @@ nav .active {
   border-bottom: 2px solid var(--accent);
   text-decoration: none;
   line-height: 1.5;
+}
+.open-call {
+  text-align: left;
+  flex-direction: row;
+  gap: clamp(24px, 3vw, 46px);
+  padding-block: clamp(34px, 4.4vw, 68px) clamp(44px, 6vw, 90px);
+}
+.open-call img {
+  width: clamp(100px, 11vw, 144px);
+  height: auto;
+  margin: 0;
+}
+.open-call p {
+  margin-top: 8px;
+  max-width: 38ch;
+  text-wrap: balance;
+}
+.open-call .listing-link {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  margin: 0 0 0 2vw;
+  min-height: 44px;
+  padding-top: 4px;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .open-call {
+    text-align: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .open-call p {
+    max-width: 32ch;
+  }
+  .open-call .listing-link {
+    margin: 0;
+  }
 }
 footer {
   border-top: 1px solid var(--line);
@@ -1530,15 +1595,6 @@ time {
 .start-actions .secondary:hover {
   background: var(--paper);
 }
-.intro {
-  padding-block: clamp(32px, 3.75vw, 58px);
-}
-.intro p {
-  max-width: min(96%, 23em);
-}
-.mic {
-  max-height: min(28.5vw, 440px);
-}
 .quick-help,
 .bottom-nav {
   display: none;
@@ -1561,13 +1617,6 @@ time {
   }
 }
 @media (max-width: 620px) {
-  .intro {
-    padding-block: 32px 24px;
-  }
-  .intro p {
-    max-width: 89%;
-    font-size: 1rem;
-  }
   .start-actions {
     display: grid;
     width: min(165px, 92%);
@@ -1581,10 +1630,6 @@ time {
   }
   .start-actions svg {
     display: block;
-  }
-  .mic {
-    width: 117%;
-    right: -57%;
   }
 }
 @media (max-width: 360px) {

@@ -14,6 +14,7 @@ import {
   empty,
   title,
   hero,
+  directoryInvite,
   header,
   footer,
   name,
@@ -273,11 +274,6 @@ function showResults() {
       const dates = (upcoming(a.p)[0] || 'z').localeCompare(upcoming(b.p)[0] || 'z')
       return order === 'fit' ? b.score - a.score || dates : dates || b.score - a.score
     })
-  const join = me
-    ? !me.published
-      ? link('edit', 'Finish profile', 'primary')
-      : ''
-    : link('signup/' + kind, kind === 'venue' ? 'List your venue' : 'Add your band', 'listing-link')
   const scroll = $('.date-index > div')?.scrollLeft || 0
   $('#results').innerHTML =
     '<div class="result-bar">' +
@@ -292,16 +288,14 @@ function showResults() {
       ? `<div class="grid">${list.map(({ p }) => card(p, me, filters.date, isSaved(p.id))).join('')}</div>`
       : active
         ? empty('Search', 'No results', 'Try a different city, date or genre.')
-        : empty(
-            kind === 'venue' ? 'Building2' : 'Guitar',
-            'No ' + kind + 's listed yet',
-            me
-              ? 'Published ' + kind + ' profiles will appear here.'
-              : kind === 'venue'
-                ? 'Run a room that hosts live music?'
-                : 'Looking for a place to play?',
-            join,
-          ))
+        : !me
+          ? directoryInvite(kind)
+          : empty(
+              kind === 'venue' ? 'Building2' : 'Guitar',
+              'No ' + kind + 's listed yet',
+              'Published ' + kind + ' profiles will appear here.',
+              me.published ? '' : link('edit', 'Finish profile', 'primary'),
+            ))
   const sort = $('[name="order"]')
   if (sort)
     sort.onchange = () => {

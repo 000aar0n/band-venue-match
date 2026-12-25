@@ -106,7 +106,11 @@ async function scenario(kind, problem, width = 390) {
     if (path.startsWith('/rest/v1/')) return reply([])
     return route.abort()
   })
-  await p.goto(url + '#signup/' + kind)
+  if (problem === 'success') {
+    await p.goto(url)
+    await expect(p.locator('.hero h1')).toContainText('More gigs.')
+    await p.getByRole('link', { name: kind === 'band' ? 'I’m in a band' : 'I run a venue' }).click()
+  } else await p.goto(url + '#signup/' + kind)
   await expect(p.locator('[name=kind]:checked')).toHaveValue(kind)
   await p.fill('[name=email]', email)
   await p.fill('[name=password]', password)
@@ -220,9 +224,22 @@ try {
     await p.goto(url + '#edit')
     await expect(p).toHaveURL(/#login$/)
     await expect(p.locator('#auth')).toBeVisible()
+    await p.goto(url + '#home')
+    await p.getByRole('button', { name: kind === 'band' ? 'Bands' : 'Venues', exact: true }).click()
+    await expect(p.locator('#results')).toContainText('No ' + kind + 's listed yet.')
+    await p.getByRole('searchbox').fill('unlisted')
+    await expect(p.locator('#results')).toContainText('No results')
+    await expect(p.locator('.open-call')).toHaveCount(0)
+    await p.getByRole('button', { name: 'Clear filters' }).click()
+    await p.getByRole('link', { name: kind === 'band' ? 'Add your band' : 'List your venue' }).click()
+    await expect(p.locator('[name=kind]:checked')).toHaveValue(kind)
+    assert.equal(state.registrations, 1)
     await done()
     console.log(
-      'PASS validation, terms, double submit, private ' + kind + ' profile, reload and logout at ' + width,
+      'PASS homepage links, validation, terms, double submit, private ' +
+        kind +
+        ' profile, reload and logout at ' +
+        width,
     )
   }
 } finally {
