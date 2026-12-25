@@ -11,7 +11,8 @@ await cp('assets', root, { recursive: true })
 for (const [file, out] of Object.entries({
   'node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2': 'body.woff2',
   'node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2': 'display.woff2',
-  'node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-italic.woff2': 'poster.woff2',
+  'node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2': 'poster.woff2',
+  'node_modules/@fontsource/anton/LICENSE': 'anton-license.txt',
   'node_modules/@fontsource-variable/dm-sans/LICENSE': 'dm-sans-license.txt',
   'node_modules/@fontsource-variable/newsreader/LICENSE': 'newsreader-license.txt',
   'node_modules/lucide/LICENSE': 'lucide-license.txt',

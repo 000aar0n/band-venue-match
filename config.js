@@ -1,4 +1,4 @@
-export const BUSINESS_NAME = 'Band Venue Match'
+export const BUSINESS_NAME = 'On the Bill'
 export const TERMS_VERSION = '2026-12-23'
 export const SUPABASE_URL = 'https://kzuqqnxzkpsesymhviig.supabase.co'
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_nuz7LuGzQ1oG0fICWxC24A_jRpNyoS3'

@@ -2,7 +2,7 @@
 import { chromium, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { SUPABASE_URL, TERMS_VERSION } from '../config.js'
+import { BUSINESS_NAME, SUPABASE_URL, TERMS_VERSION } from '../config.js'
 import { existsSync } from 'node:fs'
 
 const url = process.env.TEST_URL
@@ -108,7 +108,7 @@ async function scenario(kind, problem, width = 390) {
   })
   if (problem === 'success') {
     await p.goto(url)
-    await expect(p.locator('.hero h1')).toContainText('More gigs.')
+    await expect(p.locator('.hero h1')).toHaveText(BUSINESS_NAME)
     await p.getByRole('link', { name: kind === 'band' ? 'I’m in a band' : 'I run a venue' }).click()
   } else await p.goto(url + '#signup/' + kind)
   await expect(p.locator('[name=kind]:checked')).toHaveValue(kind)

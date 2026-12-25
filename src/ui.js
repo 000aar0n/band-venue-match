@@ -105,6 +105,8 @@ export const e = (v) =>
     (s) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s],
   )
 export const name = e(BUSINESS_NAME)
+// Place a short middle word between the two rules, with plain type for other name formats.
+const wordmark = name.replace(/^(\S+) (\S{1,3}) (\S+)$/, '$1 <span class="middle-word">$2</span> $3')
 export const icon = (key, size = 19) =>
   key
     ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">${icons[
@@ -145,7 +147,7 @@ export const facts = (obj) =>
     .join('')}</dl>`
 export const controls = (id) =>
   `<div class="controls">${btn('report', 'Report', 'quiet', 'Flag', id)}${btn('block', 'Block', 'quiet', 'Ban', id)}</div>`
-const logo = `<a class="brand" href="#home"><img alt="" src="mark.svg" width="38" height="38">${name}</a>`
+const logo = `<a class="brand" href="#home"><img alt="" src="mark.svg" width="38" height="38"><span>${name}</span></a>`
 export function header(me, page) {
   const items = me
     ? [
@@ -205,22 +207,19 @@ export function directoryInvite(kind) {
 export function hero() {
   return `<section class="hero"><div class="wrap stage">
  <div class="intro">
- <h1>Less chasing.<br><em>More gigs.<svg aria-hidden="true" viewBox="0 0 360 19" preserveAspectRatio="none">
-   <path d="M2 13Q61 3 137 3C202 1 273 2 324 7L357 12Q327 10 313 11C211 6 107 7 19 16L7 17L13 15L1 16Z"/>
-   <path d="M34 18C80 11 167 9 218 10C150 11 104 13 34 18Z"/>
- </svg></em></h1>
- <p>Find a band or venue that fits your sound, budget and dates. Book the gig directly.</p>
- <div class="start-actions">${link('signup/band', 'I’m in a band', 'primary', 'Guitar')}${link('signup/venue', 'I run a venue', 'secondary', 'Building2')}</div>
+ <h1>${wordmark}</h1>
+ <p>Find a band or venue for your next show. Compare open dates and agree on pay directly.</p>
+ <div class="start-actions">${link('signup/band', 'I’m in a band', 'primary', 'ArrowRight')}${link('signup/venue', 'I run a venue', 'secondary', 'ArrowRight')}</div>
  </div>
  <div class="mic" aria-hidden="true">
- <svg class="sound-marks" viewBox="0 0 90 80" fill="currentColor" focusable="false">
-   <path d="M66 35C61 27 53 8 54 5Q59 1 64 3C63 9 68 23 70 34Z"/>
-   <path d="M47 48C36 41 17 26 14 19L22 13C29 23 41 35 51 44Z"/>
-   <path d="M38 68C25 68 8 67 2 63L5 55C14 60 30 61 40 64Z"/>
- </svg>
  <img src="mic.webp" width="1729" height="910" alt="" fetchpriority="high">
  <svg class="jack" viewBox="0 0 208 54" focusable="false">
    <defs>
+     <filter id="type-ink" color-interpolation-filters="sRGB">
+       <feTurbulence type="fractalNoise" baseFrequency=".48" numOctaves="3" stitchTiles="stitch"/>
+       <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7 0 0 0 -1.76"/>
+       <feComposite in="SourceGraphic" operator="in"/>
+     </filter>
      <filter id="poster-ink" color-interpolation-filters="sRGB">
        <feColorMatrix type="matrix" values="
          .32 1.27 -.57 0 -.035

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fit, day, filterProfiles, distance, pay, embed, musicURL, models } from '../src/domain.js'
-import { e } from '../src/ui.js'
+import { e, footer, header, hero } from '../src/ui.js'
 import { readFile } from 'node:fs/promises'
-import { BUSINESS_NAME } from '../config.js'
+import { BUSINESS_NAME, TERMS_VERSION } from '../config.js'
 const date = '2099-05-22'
 const common = {
   published: true,
@@ -86,6 +86,18 @@ test('Pages output has the configured name, install icons and relative links', a
   const root = await readFile('docs/index.html', 'utf8')
   assert(!root.includes('__NAME__'))
   assert(!/ (src|href)="\//.test(root))
+})
+
+test('The poster, navigation and published terms all use the configured name', async () => {
+  for (const html of [hero(), header(null, 'home'), footer()]) {
+    assert(html.replace(/<[^>]*>/g, '').includes(e(BUSINESS_NAME)))
+  }
+  const root = await readFile('docs/index.html', 'utf8')
+  const terms = await readFile('docs/terms.html', 'utf8')
+  const download = await readFile(`docs/terms-${TERMS_VERSION}.txt`, 'utf8')
+  assert(root.includes(`<title>${e(BUSINESS_NAME)}</title>`))
+  assert(terms.includes(`<title>Terms of Service | ${e(BUSINESS_NAME)}</title>`))
+  assert.equal(download.split('\n')[0], BUSINESS_NAME)
 })
 
 test('preferred weekdays do not open dates and every score explains its points', () => {

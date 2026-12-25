@@ -11,10 +11,9 @@
   font-display: swap;
 }
 @font-face {
-  font-family: Newsreader;
-  src: url(poster.woff2?v=5dfcd10d24af) format('woff2');
-  font-weight: 200 800;
-  font-style: italic;
+  font-family: Anton;
+  src: url(poster.woff2?v=d0fa07ff63dd) format('woff2');
+  font-weight: 400;
   font-display: swap;
 }
 :root {
@@ -238,13 +237,35 @@ header {
   height: 68px;
   gap: 15px;
 }
-.brand {
-  gap: 9px;
-  font-weight: 790;
-  font-size: clamp(1.02rem, 1.7vw, 1.38rem);
-  letter-spacing: -0.058em;
+.brand,
+.hero h1 {
+  font-family: Anton, Impact, 'Arial Narrow', sans-serif;
+  text-transform: uppercase;
+  font-weight: 400;
   line-height: 1;
+  letter-spacing: -0.015em;
+}
+.brand {
+  gap: 10px;
+  font-size: clamp(1.27rem, 1.95vw, 1.75rem);
   white-space: nowrap;
+}
+body:has(.hero) header .brand span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-width: 820px) {
+  body:has(.hero) .nav.visitor {
+    display: flex;
+    justify-content: flex-start;
+    gap: clamp(24px, 3vw, 48px);
+  }
+  body:has(.hero) .nav.visitor .actions {
+    margin-left: auto;
+  }
 }
 .brand img {
   width: clamp(31px, 3vw, 42px);
@@ -392,38 +413,28 @@ nav .active {
   width: 58%;
 }
 .hero h1 {
-  width: max-content;
-  letter-spacing: -0.04em;
-  word-spacing: 0.045em;
-  font-size: min(6.55vw, 6.4rem);
-  line-height: 0.94;
-  font-weight: 565;
+  font-size: min(10.75vw, 10.45rem);
+  margin-left: -0.025em;
+  letter-spacing: -0.024em;
+  word-spacing: -0.075em;
+  filter: url('#type-ink');
 }
-.hero h1 em {
+.middle-word {
   display: inline-block;
-  position: relative;
-  color: var(--link);
-  font-weight: 565;
-  font-size: 1.1em;
-  letter-spacing: -0.05em;
-}
-.hero h1 em svg {
-  position: absolute;
-  bottom: -0.23em;
-  left: -1%;
-  width: 105%;
-  height: 0.18em;
-  fill: var(--accent);
-  transform: rotate(-2deg);
+  font-size: 0.5em;
+  letter-spacing: 0.01em;
+  line-height: 1.31;
+  vertical-align: 0.44em;
+  border-block: 0.21em solid;
 }
 .intro p {
-  margin-top: clamp(27px, 2.98vw, 46px);
-  font-size: clamp(1rem, 1.35vw, 1.21rem);
+  margin-top: clamp(22px, 2vw, 34px);
+  font-size: clamp(1rem, 1.34vw, 1.21rem);
   line-height: 1.46;
   color: var(--body);
-  max-width: min(96%, 22em);
+  max-width: min(94%, 24em);
   letter-spacing: -0.016em;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .mic {
   display: block;
@@ -436,13 +447,6 @@ nav .active {
   aspect-ratio: 1729 / 910;
   width: auto;
   pointer-events: none;
-}
-.sound-marks {
-  position: absolute;
-  left: 15%;
-  top: -4.5%;
-  width: 8.8%;
-  color: var(--link);
 }
 .mic img {
   display: block;
@@ -475,7 +479,7 @@ nav .active {
     right: -8%;
   }
   .hero h1 {
-    font-size: 7.3vw;
+    font-size: 11.6vw;
   }
   .intro p {
     max-width: 96%;
@@ -488,23 +492,19 @@ nav .active {
     padding-block: 34px 27px;
   }
   .hero h1 {
-    font-size: min(11.6vw, 3.75rem);
-    line-height: 0.97;
+    font-size: min(23vw, 6.7rem);
+    width: 86vw;
   }
   .intro p {
-    margin-top: 25px;
-    max-width: 89%;
+    margin-top: 22px;
+    max-width: 92%;
     line-height: 1.38;
   }
   .mic {
-    width: 117%;
+    width: min(117%, 432px);
     height: auto;
-    right: -57%;
-  }
-  .sound-marks {
-    top: -7%;
-    left: 27.5%;
-    transform: rotate(55deg);
+    right: auto;
+    left: 40%;
   }
 }
 /* Directory */
@@ -835,7 +835,7 @@ footer {
   color: var(--ink);
 }
 .foot .brand {
-  font-size: 1.05rem;
+  font-size: 1.28rem;
 }
 .foot .brand img {
   width: 28px;
@@ -1589,6 +1589,14 @@ time {
   margin-top: 23px;
   flex-wrap: wrap;
 }
+.start-actions a.primary,
+.start-actions a.secondary {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 48px;
+  border-radius: 3px;
+}
 .start-actions .secondary {
   border-color: var(--link);
 }
@@ -1624,9 +1632,9 @@ time {
   }
   .start-actions a.primary,
   .start-actions a.secondary {
-    justify-content: flex-start;
+    justify-content: space-between;
+    gap: 6px;
     padding: 0 13px;
-    border-radius: 6px;
   }
   .start-actions svg {
     display: block;
