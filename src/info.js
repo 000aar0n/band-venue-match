@@ -52,6 +52,10 @@ const content = {
       'Supabase Auth stores your login email and handles password security. We record the Terms version you accepted and the time of acceptance for account administration and disputes. We store your profile, availability, photos, actions, chat, gig records, blocks, reports and contact submissions. Hosting and database providers process technical logs, including network addresses. We use a temporary address hash to limit signup and password reset attempts. We keep a hash of your current recovery code.',
     ],
     [
+      'Open calls and press kits',
+      'Anyone can read open calls, including the venue, city, date, time, pay and room details. Only the band and the venue can see an application. When you enable a press kit, anyone with the link can see its music, video, city, upcoming dates, fees and show details. They can forward the link or save a copy. Disable the link in My press kit to stop future access. Blocking hides your content from that account. Public pages can still be seen when signed out.',
+    ],
+    [
       'Signing in with Google',
       'When available, Google sign-in sends you to Google to authenticate. Google shares an account identifier, your email and basic profile information such as your name and picture with Supabase Auth. We use these to sign you in. We do not request access to your Gmail, contacts or calendar. Your Google profile is not published as a listing. You can revoke access in your Google account. Contact us separately to delete your account here.',
     ],
@@ -101,6 +105,14 @@ const content = {
   ],
   faq: [
     'Frequently asked questions',
+    [
+      'How do open calls work?',
+      'Venues post an opening for one set on a date from their calendar. Bands can apply with their profile and withdraw before review. Venues can pass or send a booking request. Applying does not confirm a show or open chat. Check My calls or My applications for updates. Confirming an overlapping gig closes the listing.',
+    ],
+    [
+      'How do I share my band’s press kit?',
+      'Publish your band profile, then open My press kit in My account. Preview your details and turn on the link. Copy it to share or choose Print to save a PDF. Profile edits update the page. Turning off the link stops new visits. You can create a new link later.',
+    ],
     [
       'How does a match happen?',
       'A band sends a pitch. A venue can accept the pitch or send terms back. A venue can also start with a booking request. Accepting that request or a counter confirms the gig and opens chat. A counter alone keeps the offer open.',

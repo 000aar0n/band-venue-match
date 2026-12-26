@@ -156,7 +156,12 @@ export function filterProfiles(list, f, origin) {
   })
 }
 export function pay(r) {
-  const dollars = '$' + Number(r.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })
+  const dollars =
+    '$' +
+    Number(r.amount).toLocaleString('en-US', {
+      minimumFractionDigits: Number(r.amount) % 1 ? 2 : 0,
+      maximumFractionDigits: 2,
+    })
   return r.model === models[0]
     ? dollars
     : r.model === models[1]

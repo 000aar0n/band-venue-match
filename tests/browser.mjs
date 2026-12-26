@@ -8,6 +8,7 @@ try {
   process.env.TEST_URL = 'http://127.0.0.1:' + server.address().port + '/'
   await import('./signup.mjs')
   await import('./google.mjs')
+  await import('./public-links.mjs')
 } finally {
   server.close()
 }

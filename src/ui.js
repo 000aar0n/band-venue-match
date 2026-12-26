@@ -47,6 +47,8 @@ import {
   Heart,
   Bookmark,
   ArrowRight,
+  Copy,
+  Printer,
 } from 'lucide'
 import { BUSINESS_NAME } from '../config.js'
 const icons = {
@@ -98,6 +100,8 @@ const icons = {
   Heart,
   Bookmark,
   ArrowRight,
+  Copy,
+  Printer,
 }
 export const e = (v) =>
   String(v ?? '').replace(
@@ -158,11 +162,15 @@ export function header(me, page) {
       ]
     : [
         ['home', 'Directory'],
+        ['calls', 'Open calls'],
         ['how', 'How it works'],
         ['safety', 'Safety'],
       ]
   const current =
     {
+      call: 'calls',
+      post: 'calls',
+      kit: 'account',
       venues: 'home',
       bands: 'home',
       profile: 'home',
@@ -186,7 +194,7 @@ export function header(me, page) {
     ? link('account', 'My account', 'profile-link', 'CircleUserRound')
     : link('login', 'Log in', 'login') + link('signup', 'Sign up', 'primary')
   return `<div class="wrap nav ${phone ? 'signed' : me ? 'setting-up' : 'visitor'}">${logo}<nav aria-label="Main">${list}</nav><div class="actions">${actions}</div>${phone ? link('saved', 'Saved', 'quick-help', 'Heart') : ''}<button type="button" class="mobile" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-do="menu">${icon('Menu', 24)}</button></div>
- <nav id="menu" aria-label="Mobile" hidden>${list}${me ? link('account', 'My account') : link('login', 'Log in') + link('signup', 'Sign up', 'join-link')}</nav>${bar}`
+ <nav id="menu" aria-label="Mobile" hidden>${list}${me ? link('calls', 'Open calls') : ''}${me?.kind === 'band' ? link('kit', 'My press kit') : ''}${me ? link('account', 'My account') : link('login', 'Log in') + link('signup', 'Sign up', 'join-link')}</nav>${bar}`
 }
 export const termsLink = '<a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>'
 export function footer() {

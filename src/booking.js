@@ -93,6 +93,9 @@ export function bindPay(r) {
     }
   dayField.oninput = showDate
   showDate()
+  bindPayFields(model, box, r)
+}
+export function bindPayFields(model, box, r) {
   function render() {
     const flat = model.value === models[0],
       door = model.value === models[1]
@@ -184,7 +187,7 @@ export function dashboard(page, me, matches) {
    ${!chats && m.requests.length ? `<details><summary>Offer history</summary>${m.requests.map((r) => link('request/' + r.id, dateLabel(r.gig_date) + ' · ' + r.status, 'quiet')).join('')}</details>` : ''}
    </article>`
       })
-  return `<section class="wrap content">${title(heading)}${rows.length && page === 'matches' ? '<p>Check new pitches and booking requests here. Accepting a pitch opens chat. Accepting a booking confirms a gig.</p>' : ''}${rows.length ? `<div class="grid">${rows.join('')}</div>` : empty(gigs ? 'CalendarDays' : chats ? 'MessageCircle' : 'Handshake', gigs ? 'No gigs yet' : chats ? 'No conversations yet' : 'No matches yet', gigs ? 'Accepted bookings will appear here.' : chats ? 'Chat opens once both sides agree to match.' : band ? 'Open a venue and choose Send pitch. You’ll see their reply here.' : 'Open a band and choose Send booking request. You’ll see their reply here.', link(band ? 'venues' : 'bands', band ? 'Find venues' : 'Find bands', 'primary'))}</section>`
+  return `<section class="wrap content">${title(heading)}${page === 'matches' ? `<p>${link('calls/mine', band ? 'My applications' : 'Review open calls')}</p>` : ''}${rows.length && page === 'matches' ? '<p>Check new pitches and booking requests here. Accepting a pitch opens chat. Accepting a booking confirms a gig.</p>' : ''}${rows.length ? `<div class="grid">${rows.join('')}</div>` : empty(gigs ? 'CalendarDays' : chats ? 'MessageCircle' : 'Handshake', gigs ? 'No gigs yet' : chats ? 'No conversations yet' : 'No matches yet', gigs ? 'Accepted bookings will appear here.' : chats ? 'Chat opens once both sides agree to match.' : band ? 'Open a venue and choose Send pitch. You’ll see their reply here.' : 'Open a band and choose Send booking request. You’ll see their reply here.', link(band ? 'venues' : 'bands', band ? 'Find venues' : 'Find bands', 'primary'))}</section>`
 }
 export function chat(m, me) {
   const r = pending(m)

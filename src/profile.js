@@ -77,7 +77,7 @@ export async function loadPictures(target, p, one = false) {
     .map((url) => `<img src="${e(url)}" alt="Room at ${e(p.name)}" loading="lazy">`)
     .join('')
 }
-export function profileView(p, me, m, date, saved = false, fromSaved = false) {
+export function profileView(p, me, m, date, saved = false, fromSaved = false, callId = null) {
   const band = p.kind === 'band',
     own = p.id === me.id
   const pending = m?.requests.find((r) => r.status === 'pending')
@@ -102,7 +102,12 @@ export function profileView(p, me, m, date, saved = false, fromSaved = false) {
   const urls = Object.keys(services).filter((s) => musicURL(s, p.links[s]))
   const video = embed(p.video)
   let actions = ''
-  if (own) actions = link('edit', 'Edit profile', 'primary', 'Pencil')
+  if (own)
+    actions =
+      link('edit', 'Edit profile', 'primary', 'Pencil') +
+      (band
+        ? link('kit', 'My press kit', 'secondary', 'Music2')
+        : link('post', 'Post an open call', 'secondary', 'Plus'))
   else if (me.kind !== p.kind) {
     if (!me.published) actions = link('edit', 'Complete your profile', 'primary')
     else {
@@ -124,7 +129,7 @@ export function profileView(p, me, m, date, saved = false, fromSaved = false) {
     }
   }
   if (me.kind !== p.kind) actions += saveButton(p.id, saved)
-  return `<section class="narrow listing-detail"><div class="return-link">${link(fromSaved ? 'saved' : p.kind + 's', fromSaved ? 'Back to saved' : 'Back to ' + p.kind + 's', 'quiet', 'ChevronLeft')}</div>${title(p.name, p.kind)}<p>${e(p.neighborhood)} · ${e(p.city)}</p>
+  return `<section class="narrow listing-detail"><div class="return-link">${callId ? link('call/' + callId, 'Back to open call', 'quiet', 'ChevronLeft') : link(fromSaved ? 'saved' : p.kind + 's', fromSaved ? 'Back to saved' : 'Back to ' + p.kind + 's', 'quiet', 'ChevronLeft')}</div>${title(p.name, p.kind)}<p>${e(p.neighborhood)} · ${e(p.city)}</p>
  ${!own && me.published && me.kind !== p.kind && !pending && m?.status !== 'matched' ? `<p>${band ? 'Send the date and pay you have in mind. The band can accept, decline or suggest a change.' : m?.status === 'pitched' ? 'You’ve sent a pitch. Check Matches for a reply.' : 'A pitch tells this venue you’d like to play here. If they say yes, you can message each other.'}</p>` : ''}
  <div class="row">${actions}</div>${date ? '<p class="saved-day">Selected date · ' + dateLabel(date) + '</p>' : ''}${dateList(p, date, true)}${score(fit(me, p, date), true)}
  <div class="gallery" id="pictures"></div>

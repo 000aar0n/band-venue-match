@@ -175,3 +175,38 @@ export async function locations() {
   }
   return cities
 }
+
+// A public call or kit is read through a narrow projection. Only owners can manage their links.
+export const calls = () => list(() => db.rpc('call_board', { call_key: null }))
+export const callById = async (call_key) => (await result(db.rpc('call_board', { call_key })))[0]
+export const postCall = (listing) => result(db.from('open_calls').insert(listing).select('id').single())
+export const closeCall = (id) =>
+  result(db.from('open_calls').update({ closed: true }).eq('id', id).select('id').single())
+export const applications = (id) =>
+  list(() =>
+    db
+      .from('call_applications')
+      .select('status,request_id,band:profiles!call_applications_band_id_fkey(*)')
+      .eq('call_id', id)
+      .order('applied_at')
+      .order('band_id'),
+  )
+export const callAction = (command, listing, applicant = null) =>
+  result(db.rpc('call_action', { command, listing, applicant }))
+export const kitLink = () => result(db.from('press_kits').select('token').maybeSingle())
+export const publishKit = (band_id) =>
+  result(db.from('press_kits').insert({ band_id }).select('token').single())
+export const revokeKit = (id) => result(db.from('press_kits').delete().eq('band_id', id))
+export const pressKit = (kit_key) => result(db.rpc('press_kit', { kit_key }))
+
+export async function waitingApplications(id) {
+  const { count, error } = await db
+    .from('call_applications')
+    .select('call_id,open_calls!inner(venue_id)', { head: true, count: 'exact' })
+    .eq('status', 'applied')
+    .eq('open_calls.venue_id', id)
+    .eq('open_calls.closed', false)
+    .gt('open_calls.starts_at', new Date().toISOString())
+  if (error) throw new Error(error.message)
+  return count
+}

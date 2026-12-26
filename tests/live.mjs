@@ -14,6 +14,8 @@ const stages = [
   'signin',
   'consent',
   'profiles',
+  'listings',
+  'call-controls',
   'saved',
   'dates',
   'booking',
@@ -383,6 +385,179 @@ async function run() {
     return
   }
   dates = JSON.parse(await readFile(dir + '/dates.json'))
+  if (stage === 'call-controls') {
+    const confirm = async (p, label) =>
+      p.locator('dialog').getByRole('button', { name: label, exact: true }).click()
+    await route(v, 'post')
+    await field(v, 'gig_date').selectOption(dates[1])
+    await field(v, 'model').selectOption('Guarantee versus door')
+    await fill(v, 'amount', '400')
+    await fill(v, 'percentage', '65')
+    await v.locator('#post-call [type=submit]').click()
+    await see(v, 'No applications yet.')
+    await see(v, '$400 or 65%')
+    const call = new URL(v.url()).hash.slice(1)
+    await v.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await click(v, 'Copy link')
+    await expect(v.locator('#notice')).toContainText('Link copied')
+    assert.equal(await v.evaluate(() => navigator.clipboard.readText()), url + '#' + call)
+    await route(b, call)
+    await click(b, 'Apply for this set')
+    await confirm(b, 'Send application')
+    await see(b, 'Withdraw application')
+    await route(v, 'home')
+    await see(v, '1 application to review')
+    await click(v, '1 application to review')
+    await v.locator('.call-row').filter({ hasText: '1 to review' }).click()
+    await click(v, 'Pass')
+    await confirm(v, 'Decline application')
+    await see(v, 'Declined')
+    await b.reload()
+    await see(b, 'The venue passed')
+    await click(v, 'Close call')
+    await confirm(v, 'Close call')
+    await see(v, 'Closed')
+    await route(b, 'calls')
+    await expect(b.locator('main a[href="#' + call + '"]')).toHaveCount(0)
+    console.log('Door deal, copy link, venue alert, decline and manual close passed')
+    return
+  }
+  if (stage === 'listings') {
+    const submit = async (p, id) => p.locator('#' + id + ' button[type=submit]').click()
+    const confirm = async (p, label) =>
+      p.locator('dialog').getByRole('button', { name: label, exact: true }).click()
+    const callDate = dates[0]
+    await route(b, 'account')
+    await click(b, 'My press kit')
+    await see(b, 'Sharing is off')
+    await click(b, 'Turn on sharing')
+    await confirm(b, 'Create public link')
+    await see(b, 'Sharing is on')
+    const path = (await b.getByText('View shared page', { exact: true }).getAttribute('href')).slice(1)
+    assert.match(path, /^press\/[0-9a-f-]{36}$/)
+    await shot(b, 'kit-preview')
+    await route(v, path)
+    await see(v, 'Test Band')
+    await see(v, 'Drum kit')
+    await expect(v.locator('main')).not.toContainText('East Austin')
+    await shot(v, 'kit-shared')
+    await v.emulateMedia({ media: 'print' })
+    await expect(v.locator('.kit-actions')).toBeHidden()
+    await expect(v.locator('.print-link a')).toHaveText(url + '#' + path)
+    await v.pdf({ path: dir + '/kit.pdf', format: 'A4' })
+    await v.emulateMedia({ media: 'screen' })
+    await click(v, 'Send booking request')
+    await expect(v.locator('#offer')).toBeVisible()
+    const anon = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } })
+    const kit_key = path.split('/')[1]
+    const anonKit = await anon.rpc('press_kit', { kit_key })
+    assert.ifError(anonKit.error)
+    assert.equal(anonKit.data, null, 'test kits cannot leak into anonymous access')
+    assert.equal((await venue.client.from('press_kits').select()).data.length, 0)
+    assert((await venue.client.from('press_kits').insert({ band_id: venue.id })).error)
+    console.log('Private kit, opt-in, shared page, booking link and test isolation passed')
+    await route(v, 'home')
+    await v.locator('.calls-tab').click()
+    await v.locator('main').getByText('Post an open call', { exact: true }).click()
+    await expect(field(v, 'gig_date')).toHaveValue(callDate)
+    await field(v, 'model').selectOption('Door split')
+    await expect(field(v, 'percentage')).toBeVisible()
+    await field(v, 'model').selectOption('Flat fee')
+    await fill(v, 'amount', '495.50')
+    await shot(v, 'post')
+    await submit(v, 'post-call')
+    await see(v, 'No applications yet.')
+    const key = new URL(v.url()).hash.split('/')[1]
+    await shot(v, 'owner')
+    const slot = {
+      gig_date: callDate,
+      set_time: '20:10',
+      minutes: 20,
+      model: 'Flat fee',
+      amount: 400,
+      genres: ['Indie'],
+    }
+    assert((await venue.client.from('open_calls').insert(slot)).error?.message.includes('overlaps'))
+    assert((await band.client.from('open_calls').insert(slot)).error)
+    assert.equal(
+      (await band.client.from('open_calls').update({ closed: true }).eq('id', key).select()).data.length,
+      0,
+    )
+    const guests = await anon.rpc('call_board', { call_key: key })
+    assert.ifError(guests.error)
+    assert.equal(guests.data.length, 0)
+    assert((await anon.rpc('call_action', { command: 'apply', listing: key })).error)
+    await route(b, 'home')
+    await b.locator('.calls-tab').click()
+    await b.locator('.call-row').first().waitFor()
+    await shot(b, 'board')
+    await field(b, 'genre').selectOption('Metal')
+    await see(b, 'No calls match')
+    await click(b, 'Clear filters')
+    await fill(b, 'q', 'Austin')
+    await fill(b, 'date', callDate)
+    await b.locator('.call-row').first().click()
+    await see(b, 'Apply for this set')
+    await shot(b, 'detail')
+    const apply = async () => {
+      await click(b, 'Apply for this set')
+      await confirm(b, 'Send application')
+      await see(b, 'Your application is with the venue')
+    }
+    await apply()
+    const action = (client, command) =>
+      client.rpc('call_action', { command, listing: key, applicant: band.id })
+    assert((await action(band.client, 'apply')).error)
+    assert((await action(band.client, 'offer')).error)
+    assert((await action(venue.client, 'apply')).error)
+    assert(
+      (await band.client.from('call_applications').update({ status: 'offered' }).eq('call_id', key)).error,
+    )
+    await click(b, 'Withdraw application')
+    await confirm(b, 'Withdraw')
+    await see(b, 'Apply for this set')
+    await apply()
+    await click(v, 'Refresh')
+    await see(v, 'Test Band')
+    await shot(v, 'inbox')
+    await click(v, 'View band')
+    await click(v, 'Back to open call')
+    await see(v, 'Test Band')
+    await v.locator('[data-do="review-offer"]').first().click()
+    await expect(v.locator('dialog')).toContainText('$495.5')
+    await confirm(v, 'Send request')
+    await see(v, 'Sent for review')
+    await b.reload()
+    await click(b, 'View booking request')
+    await see(b, 'Waiting for your reply')
+    const req = (await band.client.from('booking_requests').select().eq('status', 'pending').single()).data
+    assert.equal(req.amount, 495.5)
+    assert.equal(req.minutes, 45)
+    assert.equal(req.gig_date, callDate)
+    assert.deepEqual(req.equipment, ['Stage', 'PA', 'Sound engineer'])
+    assert(
+      (await band.client.from('messages').insert({ match_id: req.match_id, body: 'Before match' })).error,
+    )
+    await click(b, 'Accept and confirm gig')
+    await see(b, 'Confirmed gig')
+    await see(b, '$495.50')
+    await shot(b, 'call-gig')
+    await route(v, 'call/' + key)
+    await see(v, 'Closed')
+    await expect(v.locator('[data-do="review-close"]')).toHaveCount(0)
+    assert((await action(band.client, 'apply')).error)
+    console.log(
+      'Application, withdrawal, private review, role checks, pending chat denial, gig and call closure passed',
+    )
+    await route(b, 'kit')
+    await click(b, 'Turn off link')
+    await confirm(b, 'Turn off link')
+    await see(b, 'Sharing is off')
+    await route(v, path)
+    await see(v, 'This press kit is unavailable')
+    console.log('Link revoked')
+    return
+  }
   if (stage === 'saved') {
     const save = '[data-do="save-listing"]'
     const atDate = '[data-do="ondate"][data-value="' + dates[1] + '"]'

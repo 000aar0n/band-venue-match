@@ -22,6 +22,17 @@ import {
 import { info } from './info.js'
 import { editor, bindEditor, card, profileView, loadPictures, citySearch, saveButton } from './profile.js'
 import { savedView, compareView, selectedDay } from './shortlist.js'
+import {
+  board,
+  bindBoard,
+  posting,
+  bindPosting,
+  detail,
+  confirmation,
+  kitPage,
+  validKey,
+  listingRoute,
+} from './listings.js'
 import { dashboard, chat, bubbles, offer, bindPay, gigView, requestView, needsReply } from './booking.js'
 const $ = (s) => document.querySelector(s),
   main = $('main'),
@@ -54,7 +65,10 @@ let user,
   agreementTime,
   googleRole,
   loginNotice = '',
-  changingSession = false
+  changingSession = false,
+  shownCall,
+  applicants = []
+const callFilters = [{}, {}]
 const route = () => location.hash.slice(1).split('/')
 const findMatch = (id) => items.find((m) => m.other === id)
 const findOffer = (id) => items.find((m) => m.requests.some((r) => r.id === id))
@@ -67,6 +81,13 @@ const close = () => {
 function go(to) {
   if (location.hash === '#' + to) render()
   else location.hash = to
+}
+// Only resume internal listing routes after login, terms, recovery and profile setup.
+function accountDestination() {
+  if (!me?.published) return 'edit'
+  const path = listingRoute(sessionStorage.getItem('listing-return'))
+  sessionStorage.removeItem('listing-return')
+  return path || 'home'
 }
 function friendlyError(error) {
   const text = error.message || ''
@@ -177,7 +198,7 @@ async function finishSetup() {
     } catch {
       if (user && needsCode) go('backup')
     }
-  } else go(me.published ? 'home' : 'edit')
+  } else go(accountDestination())
 }
 
 function connectionProblem(err) {
@@ -219,7 +240,19 @@ async function checkReplies() {
   const id = me.id,
     mark = ++inboxUpdate
   try {
-    const rows = await api.inbox(id)
+    const [rows, applications] = await Promise.all([
+      api.inbox(id),
+      me.kind === 'venue' ? api.waitingApplications(id).catch(() => null) : null,
+    ])
+    if (mark === inboxUpdate && me?.id === id && $('#call-alert') && applications !== null)
+      $('#call-alert').innerHTML = applications
+        ? link(
+            'calls/mine',
+            applications === 1 ? '1 application to review' : applications + ' applications to review',
+            'reply-link',
+            'Inbox',
+          )
+        : ''
     if (mark === inboxUpdate && me?.id === id) {
       items = rows
       updateReplies(rows)
@@ -227,8 +260,8 @@ async function checkReplies() {
   } catch {}
 }
 function directoryStatus() {
-  return `${me ? '<div id="reply-alert"></div>' : ''}<div class="directory-status">
- ${me ? (me.published ? `<div><strong>${e(me.name)}</strong> · Listed in ${me.kind === 'venue' ? 'Venues' : 'Bands'} · ${link('profile/' + me.id, 'My listing')} · ${link('edit', 'Edit')} · ${link('edit/dates', upcoming(me).length ? 'Manage dates' : 'Add dates')}</div>` : `<div>Your profile is private. ${link('edit', 'Finish and publish')}</div>`) : ''}
+  return `${me ? '<div id="reply-alert"></div><div id="call-alert"></div>' : ''}<div class="directory-status">
+ ${me ? (me.published ? `<div><strong>${e(me.name)}</strong> · Listed in ${me.kind === 'venue' ? 'Venues' : 'Bands'} · ${link('profile/' + me.id, 'My listing')} · ${link('edit', 'Edit')} · ${link('edit/dates', upcoming(me).length ? 'Manage dates' : 'Add dates')} · ${me.kind === 'band' ? link('kit', 'My press kit') : link('calls/mine', 'My calls')}</div>` : `<div>Your profile is private. ${link('edit', 'Finish and publish')}</div>`) : ''}
  <div>${link('how', 'How matching works')}</div>
  </div>`
 }
@@ -242,7 +275,7 @@ function discovery(home) {
   return `${home ? hero() : ''}<section class="wrap explore ${home ? '' : 'standalone'}" aria-label="Directory">
  ${home ? '' : title('Directory')}
  <div class="toolbar">
- <div class="switch" role="group" aria-label="Show profiles">${tabs}</div>
+ <div class="switch" role="group" aria-label="Directory views">${tabs}${link('calls', 'Open calls', 'calls-tab')}</div>
  <form id="search" class="search" role="search">
  <label class="searchbox">${icon('Search', 19)}<input type="search" aria-label="Search" name="q" value="${e(filters.q)}" placeholder="Search city or name" autocomplete="off"></label>
  <label class="searchbox"><select aria-label="Genre" name="genre"><option value="">All genres</option>${genres.map((g) => `<option ${g === filters.genre ? 'selected' : ''}>${e(g)}</option>`).join('')}</select></label>
@@ -419,6 +452,7 @@ async function account() {
   return `<section class="narrow">${title(me.name || 'My account', me.kind)}<p>${e(user.email)}</p>
  <div class="row">${link('edit', me.published ? 'Edit profile' : 'Complete profile', 'primary', 'Pencil')}${me.published ? link('profile/' + me.id, 'View profile', 'secondary') : ''}
  ${btn('logout', 'Log out', 'secondary', 'LogOut')}</div>
+ <div class="row">${me.kind === 'band' ? link('kit', 'My press kit', 'secondary', 'Music2') + link('calls/mine', 'My applications', 'secondary', 'Inbox') : link('post', 'Post an open call', 'secondary', 'Plus') + link('calls/mine', 'My calls', 'secondary', 'Inbox')}</div>
  <p class="agreement-receipt">${link('terms', 'Terms of Service')} · Version ${TERMS_VERSION}<br>Accepted on ${e(new Date(agreementTime).toLocaleString())}</p>
  ${
    google
@@ -440,6 +474,11 @@ async function render(quiet = false) {
       'home',
       'venues',
       'bands',
+      'calls',
+      'call',
+      'post',
+      'press',
+      'kit',
       'how',
       'signup',
       'login',
@@ -490,7 +529,34 @@ async function render(quiet = false) {
     let view = '',
       ready = () => {}
     if (['how', 'terms', 'privacy', 'safety', 'contact', 'faq'].includes(page)) view = info(page, user)
-    else if (page === 'agreement') view = reviewTerms()
+    else if (page === 'calls') {
+      const rows = await api.calls()
+      const mine = !!me && id === 'mine'
+      view = board(me, mine)
+      ready = () => bindBoard(rows, me, mine, callFilters[Number(mine)])
+    } else if (page === 'post') {
+      view = posting(me)
+      ready = bindPosting
+    } else if (page === 'call') {
+      const c = validKey(id) ? await api.callById(id) : null
+      const rows = c && me && c.venue_id === me.id ? await api.applications(id) : []
+      view = detail(c, me, rows)
+      ready = () => {
+        shownCall = c
+        applicants = rows
+        if (c) document.title = c.name + ' · ' + dateLabel(c.gig_date) + ' | ' + name
+      }
+    } else if (page === 'kit' || page === 'press') {
+      const manage = page === 'kit'
+      const p = manage ? me : validKey(id) ? await api.pressKit(id) : null
+      const token = manage ? (me?.published && me.kind === 'band' ? (await api.kitLink())?.token : null) : id
+      view = kitPage(p, me, token, manage)
+      ready = () => {
+        const printable = $('.print-link a')
+        if (printable) printable.textContent = printable.href
+        if (p?.name) document.title = p.name + ' · Press kit | ' + name
+      }
+    } else if (page === 'agreement') view = reviewTerms()
     else if (['signup', 'login'].includes(page)) {
       view = auth(page === 'signup', id)
       loginNotice = ''
@@ -533,7 +599,15 @@ async function render(quiet = false) {
             p,
             fromSaved ? saved.find((s) => s.target_id === id)?.gig_date : filters.date,
           )
-          view = profileView(p, me, findMatch(p.id), chosenDate, isSaved(id), fromSaved)
+          view = profileView(
+            p,
+            me,
+            findMatch(p.id),
+            chosenDate,
+            isSaved(id),
+            fromSaved,
+            ref === 'call' && validKey(route()[3]) ? route()[3] : null,
+          )
           ready = () => loadPictures($('#pictures'), p).catch(() => {})
         } else if (p?.kind === 'band' && me?.kind === 'venue') {
           view = offer(p, me, undefined, selectedDay(p, ref || filters.date))
@@ -626,7 +700,7 @@ function subscribe() {
       clearTimeout(refreshTimer)
       refreshTimer = setTimeout(async () => {
         if (!user || modal.open) return
-        if (['matches', 'gigs', 'chats', 'request', 'gig'].includes(currentPage)) render(true)
+        if (['matches', 'gigs', 'chats', 'request', 'gig', 'call'].includes(currentPage)) render(true)
         else if (chatID && table === 'matches' && row.id === chatID && row.status !== 'matched') render()
         else checkReplies()
       }, 450)
@@ -651,6 +725,38 @@ setInterval(() => {
 }, 6000)
 async function doAction(a, value) {
   switch (a) {
+    case 'copy-url': {
+      const url = new URL(location.pathname + '#' + value, location.origin).href
+      try {
+        await navigator.clipboard.writeText(url)
+        toast('Link copied.')
+      } catch {
+        dialog('Copy link', input('share', 'Select and copy this link', 'text', url, 'readonly'))
+        modal.querySelector('input').select()
+      }
+      break
+    }
+    case 'print-kit':
+      window.print()
+      break
+    case 'publish-kit':
+    case 'revoke-kit': {
+      const on = a === 'publish-kit'
+      dialog(
+        on ? 'Share this press kit?' : 'Turn off this link?',
+        `<form id="${a}"><p>${on ? 'Anyone with the link can see and forward your music, video, fees, city, stage needs and upcoming dates. Check the preview for personal details first.' : 'Anyone using this link will lose access. Copies already saved will still exist. Turning sharing on again creates a different link.'}</p>${submit(on ? 'Create public link' : 'Turn off link')}${btn('close', 'Go back', 'quiet')}</form>`,
+      )
+      break
+    }
+    case 'review-apply':
+    case 'review-withdraw':
+    case 'review-offer':
+    case 'review-pass':
+    case 'review-close': {
+      const band = value ? applicants.find((r) => r.band?.id === value)?.band : null
+      dialog(...confirmation(a.slice(7), shownCall, band))
+      break
+    }
     case 'google': {
       const form = $('#auth')
       const role = form.elements.kind
@@ -750,6 +856,7 @@ async function doAction(a, value) {
       // Return to the public directory and clear all in-memory account state together.
       changingSession = true
       try {
+        sessionStorage.removeItem('listing-return')
         await api.logout()
         history.replaceState(null, '', location.pathname + '#home')
         return location.reload()
@@ -794,6 +901,10 @@ async function doAction(a, value) {
 }
 document.addEventListener('click', async (ev) => {
   const a = ev.target.closest('a')
+  if (a && a.hash && !a.target && (a.closest('.join-here') || (!user && a.closest('header')))) {
+    const path = listingRoute(location.hash.slice(1))
+    if (path && /^#(login|signup|edit)(\/|$)/.test(a.hash)) sessionStorage.setItem('listing-return', path)
+  }
   if (a && a.hash && a.hash === location.hash && !a.target) {
     ev.preventDefault()
     render()
@@ -894,8 +1005,45 @@ document.addEventListener('submit', async (ev) => {
         filters = {}
         origin = null
         toast('Published in ' + (me.kind === 'venue' ? 'Venues' : 'Bands') + '.')
-        go('home')
+        go(accountDestination())
         break
+      case 'post-call': {
+        data.genres = fd.getAll('genres')
+        if (!data.genres.length) throw Error('Pick at least one genre for your set.')
+        const { id } = await api.postCall(data)
+        go('call/' + id)
+        toast('Call published. You can now share the link.')
+        break
+      }
+      case 'call-confirm': {
+        const op = f.dataset.op
+        const result =
+          op === 'close' ? await api.closeCall(id) : await api.callAction(op, id, f.dataset.band || null)
+        close()
+        if (op === 'offer') go('request/' + result)
+        else {
+          toast(
+            {
+              apply: 'Application sent.',
+              pass: 'Application declined.',
+              withdraw: 'Application withdrawn.',
+              close: 'Call closed.',
+            }[op],
+          )
+          await render(true)
+        }
+        break
+      }
+      case 'publish-kit':
+      case 'revoke-kit': {
+        const on = f.id === 'publish-kit'
+        if (on) await api.publishKit(me.id)
+        else await api.revokeKit(me.id)
+        close()
+        await render(true)
+        toast(on ? 'Your link is ready to copy.' : 'Link disabled.')
+        break
+      }
       case 'contact':
         if (data.body.trim().length < 5) throw Error('Please write a longer message.')
         await api.contact(data)
@@ -968,7 +1116,7 @@ async function start() {
       }
       if (returned) {
         googleRole = returned.role
-        const dest = me && agreementTime ? (me.published ? 'home' : 'edit') : 'agreement'
+        const dest = me && agreementTime ? accountDestination() : 'agreement'
         history.replaceState(null, '', location.pathname + '#' + dest)
       }
     } else if (returned) {
